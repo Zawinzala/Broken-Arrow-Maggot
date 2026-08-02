@@ -2,6 +2,11 @@
 
 [点击访问](https://zawinzala.github.io/Broken-Arrow-Maggot/)
 
+
+暂停维护，但是新项目：断箭蛆工具，仍在维护中：
+[点击访问](https://github.com/Zawinzala/brokenarrow-log-maggot)
+
+
 # 🎯 Broken Arrow Maggot Index (断箭蛆指数)
 
 **断箭蛆指数 (Broken Arrow Maggot Index)** 是一个基于 Web 的战绩分析工具，专为 RTS 游戏《断箭 (Broken Arrow)》设计。
