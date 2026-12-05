@@ -27,8 +27,8 @@ export function errorMessage(error, lang) {
 }
 
 export const unitMessages = {
-    zh: { kills: '最高击毁价值', losses: '最高战损价值', spent: '最高出兵花费', loading: '正在读取单位分数…',
-        missing: '无可用回放数据', zero: '无记录', points: '分', coverage: '场', estimate: '含基础价格估算',
+    zh: { kills: '最多击杀', losses: '最多死亡', spent: '最多花费', loading: '正在读取单位分数…',
+        missing: '暂无数据', zero: '无记录', points: '分', coverage: '场', estimate: '含基础价格估算',
         killsHelp: '该型号击毁的敌方单位总价值', lossesHelp: '该型号阵亡单位的总价值', spentHelp: '该型号的累计出兵投入（含后来回收的单位）' },
     en: { kills: 'Most destroyed', losses: 'Most lost', spent: 'Most spent', loading: 'Loading unit values…',
         missing: 'Replay data unavailable', zero: 'None', points: 'pts', coverage: 'matches', estimate: 'Includes base-cost estimates',
