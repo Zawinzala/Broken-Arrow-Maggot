@@ -29,36 +29,42 @@
         .maggot-meter-bg { background: linear-gradient(90deg, #22c55e 0%, #eab308 50%, #ef4444 100%); height: 18px; border-radius: 9px; position: relative; }
         .maggot-indicator { position: absolute; top: -4px; width: 6px; height: 26px; background: white; border: 2px solid #000; transform: translateX(-50%); transition: left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
         
-        .tag-sticker-container { position: absolute; top: 1rem; right: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; z-index: 30; transform-origin: top right; transform: scale(0.75); pointer-events: none; }
-        @media (min-width: 768px) { .tag-sticker-container { top: 1.5rem; right: 1.5rem; gap: 0.75rem; transform: scale(1); } }
-        
-        .unit-stickers { display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; width: 100%; max-width: 24rem; margin: 0 0 1.5rem; padding: .5rem; }
-        .unit-stickers.hidden { display: none; }
-        @media (min-width: 1200px) {
-            .unit-stickers { position: absolute; top: 1.5rem; left: 1.5rem; width: min(28%, 24rem); }
+        .score-header {
+            display: grid; grid-template-areas: "units awards" "score score";
+            grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+            gap: 1rem; width: 100%; margin-bottom: 2rem;
         }
-        .tag-sticker.unit-sticker {
-            max-width: 100%; min-width: 0; padding: .45rem .8rem; border: 2px solid #e2e8f0; background: #1e293b;
-            font-size: .8rem; text-transform: none; white-space: normal; overflow-wrap: anywhere; transform: rotate(-5deg);
-            animation: unitStickerPop .45s ease-out forwards;
+        .score-main { grid-area: score; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+        .score-value { font-size: clamp(6rem, 15vw, 10rem); }
+        .tag-sticker-container { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+        .tag-sticker-container.hidden { display: none; }
+        .tag-sticker-container--left { grid-area: units; align-items: flex-start; --sticker-angle: -8deg; --sticker-entry: -20deg; --sticker-origin: top right; }
+        .tag-sticker-container--right { grid-area: awards; align-items: flex-end; }
+        .tag-sticker {
+            max-width: 100%; padding: .375rem .625rem; border-width: 2px; border-radius: .75rem;
+            font-size: .75rem; font-weight: 900; font-style: italic; text-transform: uppercase;
+            text-align: center; overflow-wrap: anywhere; box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+            transform: rotate(var(--sticker-angle, 8deg)); transform-origin: var(--sticker-origin, top left);
+            animation: tagPop .5s ease-out;
         }
+        @media (min-width: 560px) {
+            .score-header {
+                grid-template-areas: "units score awards";
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+            }
+        }
+        @media (min-width: 768px) {
+            .score-header { margin-bottom: 3rem; }
+            .tag-sticker-container { gap: .75rem; }
+            .tag-sticker { padding: .5rem 1.25rem; font-size: .9rem; }
+        }
+        .unit-sticker { text-transform: none; }
         .unit-sticker summary { cursor: pointer; list-style: none; }
         .unit-sticker summary::-webkit-details-marker { display: none; }
         .unit-sticker-detail { display: block; margin-top: .35rem; color: #cbd5e1; font-size: .7rem; font-style: normal; }
-        @keyframes unitStickerPop {
-            from { opacity: 0; transform: scale(.75) rotate(-12deg); }
-            to { opacity: 1; transform: scale(1) rotate(-5deg); }
-        }
-        @media (prefers-reduced-motion: reduce) { .tag-sticker.unit-sticker { animation: none; opacity: 1; } }
+        @keyframes tagPop { from { opacity: 0; transform: scale(.5) rotate(var(--sticker-entry, 20deg)); } }
+        @media (prefers-reduced-motion: reduce) { .tag-sticker { animation: none; } }
 
-        .tag-sticker { 
-            pointer-events: auto; padding: 0.5rem 1.25rem; border-radius: 0.75rem; font-weight: 900; font-style: italic; 
-            font-size: 0.9rem; text-transform: uppercase; transform: rotate(8deg); box-shadow: 0 6px 15px rgba(0,0,0,0.4); 
-            border-width: 2px; animation: tagPop 0.5s ease-out forwards; opacity: 0; white-space: nowrap; 
-        }
-
-        @keyframes tagPop { from { opacity: 0; transform: scale(0.5) rotate(20deg); } to { opacity: 1; transform: scale(1) rotate(8deg); } }
-        
         .teammate-row { transition: all 0.2s; border-bottom: 1px solid rgba(255,255,255,0.05); min-height: 80px; cursor: pointer; } 
         @media (min-width: 768px) { .teammate-row { min-height: 85px; } }
         
@@ -152,20 +158,24 @@
 
         <div id="resultPanel" class="hidden result-fade">
             <div class="bg-slate-800/60 rounded-[2rem] md:rounded-[3rem] p-6 md:p-12 border border-white/10 flex flex-col items-center mb-10 md:mb-16 relative overflow-hidden">
-                <div class="tag-sticker-container" id="rightStickerContainer"></div>
+                <div class="score-header">
+                    <div class="tag-sticker-container tag-sticker-container--left" id="unitStickerContainer" aria-live="polite"></div>
+                    <div class="tag-sticker-container tag-sticker-container--right" id="rightStickerContainer"></div>
 
-                <div class="text-center mb-4 mt-2 md:mt-0 w-full px-2">
-                    <div id="userNameDisplay" class="text-2xl md:text-4xl font-black text-white mb-2 truncate">Commander Name</div>
-                    <div id="calcTimeDisplay" class="text-[10px] md:text-xs font-mono text-slate-400 uppercase tracking-widest bg-black/20 inline-block px-4 py-1.5 rounded-full border border-white/5">
-                        Lv.0 <span class="mx-1 md:mx-2 opacity-30">|</span> 2024-01-01
+                    <div class="score-main">
+                        <div class="text-center mb-4 mt-2 md:mt-0 w-full px-2">
+                            <div id="userNameDisplay" class="text-2xl md:text-4xl font-black text-white mb-2 truncate">Commander Name</div>
+                            <div id="calcTimeDisplay" class="text-[10px] md:text-xs font-mono text-slate-400 uppercase tracking-widest bg-black/20 inline-block px-4 py-1.5 rounded-full border border-white/5">
+                                Lv.0 <span class="mx-1 md:mx-2 opacity-30">|</span> 2024-01-01
+                            </div>
+                        </div>
+
+                        <h2 class="text-slate-400 text-xs md:text-sm font-black uppercase tracking-[0.2em] mb-2 mt-4 text-center" id="lbl_maggot_index_title">综合评价</h2>
+                        <div class="score-value font-black text-white leading-none mb-4 md:mb-6" id="maggotScoreDisplay" style="text-shadow: 0 5px 25px rgba(0,0,0,0.4);">1.0</div>
+                        <div id="maggotLabel" class="max-w-full break-words text-center text-xl md:text-3xl font-black px-4 py-2 md:px-10 md:py-3 rounded-full bg-slate-900 border-2 border-white/10 shadow-2xl">Unknown</div>
                     </div>
                 </div>
 
-                <h2 class="text-slate-400 text-xs md:text-sm font-black uppercase tracking-[0.2em] mb-2 mt-4" id="lbl_maggot_index_title">综合评价</h2>
-                <div class="text-[6rem] md:text-[10rem] font-black text-white leading-none mb-4 md:mb-6" id="maggotScoreDisplay" style="text-shadow: 0 5px 25px rgba(0,0,0,0.4);">1.0</div>
-                <div id="maggotLabel" class="text-xl md:text-3xl font-black px-8 py-2 md:px-10 md:py-3 rounded-full bg-slate-900 border-2 border-white/10 shadow-2xl mb-8 md:mb-12">Unknown</div>
-                <div class="unit-stickers" id="unitStickerContainer" aria-live="polite"></div>
-                
                 <div class="w-full max-w-3xl mb-8 md:mb-12">
                     <div class="flex justify-between text-[10px] md:text-xs text-slate-400 mb-4 uppercase font-black tracking-widest">
                         <span id="lbl_god_range">神</span><span id="lbl_maggot_range">蛆</span>
@@ -571,7 +581,11 @@
                 panel.textContent = language.loading;
                 return;
             }
-            const colors = { kills: 'text-orange-300', losses: 'text-red-300', spent: 'text-blue-300' };
+            const colors = {
+                kills: 'text-orange-300 bg-orange-600/20 border-orange-500/60',
+                losses: 'text-red-300 bg-red-600/20 border-red-500/60',
+                spent: 'text-blue-300 bg-blue-600/20 border-blue-500/60'
+            };
             for (const { metric, covered, estimated, score, name } of leaders) {
                 const card = document.createElement('details');
                 card.className = 'tag-sticker unit-sticker ' + colors[metric];
