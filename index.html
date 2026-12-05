@@ -283,7 +283,7 @@
     <script src="api-config.js?v=2"></script>
     <script type="module">
         import { client, MATCH_GOAL, estimateUnitValues, replayUnitValues, teamAwards, unitLeaders } from './maggot.mjs?v=3';
-        import { escapeHtml, errorMessage, messages, unitMessages } from './messages.mjs?v=3';
+        import { escapeHtml, errorMessage, messages, ratingLabel, unitMessages } from './messages.mjs?v=4';
 
         let CURRENT_MATCH_STATS = [];
 
@@ -338,7 +338,6 @@
                 god_range: "神", maggot_range: "蛆", history_title: "最近 12 局有效对局", 
                 find_id_btn: "不知道 ID？通过用户名查找", find_match_btn: "只知道对局 ID？通过对局查玩家",
                 kill: "击杀", loss: "损失",
-                levels: ["👑 神", "🦁 团队支柱", "😐 平平淡淡", "🐛 有点蛆", "💩 蛆！"],
                 trend_up: "🚀 最近变强", trend_down: "📉 最近变蛆", trend_flat: "➡️ 实力平稳",
                 err_net: "网络错误，由于跨域限制或接口宕机", err_insufficient: "有效对局不足 12 局",
                 lbl_ref_kdr: "平均 KD 排名", lbl_ref_kr: "平均击杀排名", lbl_ref_dr: "生存/经济排名", lbl_ref_wr: "最近 12 局胜率",
@@ -351,7 +350,6 @@
                 god_range: "GOD", maggot_range: "MAGGOT", history_title: "Last 12 Valid Matches",
                 find_id_btn: "Search by Name", find_match_btn: "Search by Match",
                 kill: "Kills", loss: "Losses",
-                levels: ["👑 GODLIKE", "🦁 CARRY", "😐 AVERAGE", "🐛 BitMaggot", "💩 MAGGOT!"],
                 trend_up: "🚀 Getting Stronger", trend_down: "📉 Slumping", trend_flat: "➡️ Consistent",
                 err_net: "Network/CORS Error", err_insufficient: "Need 12+ matches",
                 lbl_ref_kdr: "KD Rank", lbl_ref_kr: "Kill Rank", lbl_ref_dr: "Econ Rank", lbl_ref_wr: "Win Rate",
@@ -364,7 +362,6 @@
                 god_range: "БОГ", maggot_range: "ЛИЧИНКА", history_title: "Последние 12 матчей",
                 find_id_btn: "Поиск по имени", find_match_btn: "Поиск по ID матча",
                 kill: "Убийства", loss: "Потери",
-                levels: ["👑 БОГ", "🦁 ТАЩЕР", "😐 СРЕДНЕ", "🐛 НЕМНОГО ЛИЧИНКА", "💩 ЛИЧИНКА!"],
                 trend_up: "🚀 На подъеме", trend_down: "📉 Спад", trend_flat: "➡️ Стабильно",
                 err_net: "Ошибка сети/CORS", err_insufficient: "Нужно 12+ матчей",
                 lbl_ref_kdr: "Ранг KD", lbl_ref_kr: "Ранг убийств", lbl_ref_dr: "Ранг экономии", lbl_ref_wr: "Винрейт (12 игр)",
@@ -377,7 +374,6 @@
                 god_range: "神", maggot_range: "地雷", history_title: "直近12試合の記録",
                 find_id_btn: "名前で検索", find_match_btn: "マッチIDで検索",
                 kill: "撃破", loss: "損失",
-                levels: ["👑 神様", "🦁 キャリー", "😐 一般兵", "🐛 微地雷", "💩 超地雷"],
                 trend_up: "🚀 調子上昇中", trend_down: "📉 調子低下中", trend_flat: "➡️ 実力安定",
                 err_net: "通信エラー", err_insufficient: "データ不足（12試合未満）",
                 lbl_ref_kdr: "KDランク", lbl_ref_kr: "撃破ランク", lbl_ref_dr: "経済ランク", lbl_ref_wr: "勝率 (直近12戦)",
@@ -615,7 +611,7 @@
             el('maggotScoreDisplay').textContent = numberText(score);
             el('maggotScoreDisplay').style.color = score == null ? '' : score <= 3.5 ? '#4ade80' : score <= 7 ? '#facc15' : '#f87171';
             el('maggotLabel').textContent = score == null ? (issue ? text().incomplete : t.err_insufficient)
-                : t.levels[Math.max(0, Math.ceil(score / 2) - 1)];
+                : ratingLabel(score, currentLang);
             el('meterIndicator').classList.toggle('hidden', score == null);
             if (score != null) el('meterIndicator').style.left = ((score - 1) / 9 * 100) + '%';
             el('lbl_history_title').textContent = `${text().samples} ${matches.length}/${MATCH_GOAL}`;

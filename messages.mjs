@@ -21,6 +21,20 @@ export const messages = {
         batch: '一括検索', incomplete: '一部の戦績を取得できないため、評価は保留です。', legacy: '更新してBAX方式で再計算' }
 };
 
+const ratingLabels = {
+    zh: ['神', '大腿', '平均', '小蛆', '大蛆'],
+    en: ['Elite', 'Carry', 'Average', 'Grub', 'Maggot'],
+    ru: ['Бог', 'Тащер', 'Средний', 'Личинка', 'Опарыш'],
+    ja: ['神', 'キャリー', '平均', '小さなウジ', '大きなウジ']
+};
+
+export function ratingLabel(score, lang) {
+    if (!Number.isFinite(score)) return null;
+    const rounded = Math.round(score);
+    const tier = [2, 4, 6, 8, Infinity].findIndex(limit => rounded <= limit);
+    return (ratingLabels[lang] ?? ratingLabels.en)[tier];
+}
+
 export function errorMessage(error, lang) {
     const translations = messages[lang] ?? messages.en;
     return (translations[error?.code] ?? translations.upstream).replace('{s}', error?.retryAfter ?? 30);
