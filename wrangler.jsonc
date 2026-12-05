@@ -2,5 +2,6 @@
   "name": "broken-arrow-maggot-api",
   "main": "worker.mjs",
   "compatibility_date": "2026-11-21",
-  "workers_dev": true
+  "workers_dev": true,
+  "routes": [{ "pattern": "maggot-api.zolahere.top", "custom_domain": true }]
 }
