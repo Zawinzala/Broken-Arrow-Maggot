@@ -32,18 +32,23 @@
         .tag-sticker-container { position: absolute; top: 1rem; right: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; z-index: 30; transform-origin: top right; transform: scale(0.75); pointer-events: none; }
         @media (min-width: 768px) { .tag-sticker-container { top: 1.5rem; right: 1.5rem; gap: 0.75rem; transform: scale(1); } }
         
-        .tag-sticker-container-left { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; z-index: 30; transform-origin: top left; transform: scale(0.75); pointer-events: none; }
-        @media (min-width: 768px) { .tag-sticker-container-left { top: 1.5rem; left: 1.5rem; gap: 0.75rem; transform: scale(1); } }
+        .unit-stickers { width: 100%; max-width: 46rem; display: grid; grid-template-columns: 1fr; gap: .5rem; margin: 0 0 1.5rem; }
+        @media (min-width: 640px) { .unit-stickers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (min-width: 1200px) {
+            .unit-stickers { position: absolute; top: 1.5rem; left: 1.5rem; width: min(23%, 16rem); grid-template-columns: 1fr; }
+        }
+        .unit-sticker { padding: .5rem .7rem; border: 1px solid currentColor; border-radius: .75rem; background: #1e293b; min-width: 0; }
+        .unit-sticker-label { display: block; font-size: .72rem; font-weight: 700; }
+        .unit-sticker-value { display: block; margin-top: .15rem; overflow-wrap: anywhere; font-size: .88rem; font-weight: 800; }
+        .unit-sticker-coverage { display: block; margin-top: .2rem; font-size: .68rem; color: #cbd5e1; }
 
         .tag-sticker { 
             pointer-events: auto; padding: 0.5rem 1.25rem; border-radius: 0.75rem; font-weight: 900; font-style: italic; 
             font-size: 0.9rem; text-transform: uppercase; transform: rotate(8deg); box-shadow: 0 6px 15px rgba(0,0,0,0.4); 
             border-width: 2px; animation: tagPop 0.5s ease-out forwards; opacity: 0; white-space: nowrap; 
         }
-        .tag-sticker-left { transform: rotate(-5deg); animation: tagPopLeft 0.5s ease-out forwards; }
 
         @keyframes tagPop { from { opacity: 0; transform: scale(0.5) rotate(20deg); } to { opacity: 1; transform: scale(1) rotate(8deg); } }
-        @keyframes tagPopLeft { from { opacity: 0; transform: scale(0.5) rotate(-15deg); } to { opacity: 1; transform: scale(1) rotate(-5deg); } }
         
         .teammate-row { transition: all 0.2s; border-bottom: 1px solid rgba(255,255,255,0.05); min-height: 80px; cursor: pointer; } 
         @media (min-width: 768px) { .teammate-row { min-height: 85px; } }
@@ -139,7 +144,6 @@
         <div id="resultPanel" class="hidden result-fade">
             <div class="bg-slate-800/60 rounded-[2rem] md:rounded-[3rem] p-6 md:p-12 border border-white/10 flex flex-col items-center mb-10 md:mb-16 relative overflow-hidden">
                 <div class="tag-sticker-container" id="rightStickerContainer"></div>
-                <div class="tag-sticker-container-left" id="unitStickerContainer"></div>
 
                 <div class="text-center mb-4 mt-2 md:mt-0 w-full px-2">
                     <div id="userNameDisplay" class="text-2xl md:text-4xl font-black text-white mb-2 truncate">Commander Name</div>
@@ -151,6 +155,7 @@
                 <h2 class="text-slate-400 text-xs md:text-sm font-black uppercase tracking-[0.2em] mb-2 mt-4" id="lbl_maggot_index_title">综合评价</h2>
                 <div class="text-[6rem] md:text-[10rem] font-black text-white leading-none mb-4 md:mb-6" id="maggotScoreDisplay" style="text-shadow: 0 5px 25px rgba(0,0,0,0.4);">1.0</div>
                 <div id="maggotLabel" class="text-xl md:text-3xl font-black px-8 py-2 md:px-10 md:py-3 rounded-full bg-slate-900 border-2 border-white/10 shadow-2xl mb-8 md:mb-12">Unknown</div>
+                <div class="unit-stickers" id="unitStickerContainer" aria-live="polite"></div>
                 
                 <div class="w-full max-w-3xl mb-8 md:mb-12">
                     <div class="flex justify-between text-[10px] md:text-xs text-slate-400 mb-4 uppercase font-black tracking-widest">
@@ -258,8 +263,8 @@
 
     <script src="api-config.js"></script>
     <script type="module">
-        import { client, MATCH_GOAL } from './maggot.mjs';
-        import { escapeHtml, errorMessage, messages } from './messages.mjs';
+        import { client, MATCH_GOAL, estimateUnitValues, replayUnitValues, unitLeaders } from './maggot.mjs?v=2';
+        import { escapeHtml, errorMessage, messages, unitMessages } from './messages.mjs?v=2';
 
         let CURRENT_MATCH_STATS = [];
 
@@ -487,6 +492,7 @@
                 localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 10)));
                 renderHistory();
                 renderAnalysis(result);
+                void loadUnitValues(result, catalog, isCurrent);
                 if (result.issue) showError(errorMessage(result.issue, currentLang));
             } catch (error) {
                 if (isCurrent()) showError(errorMessage(error, currentLang));
@@ -530,7 +536,59 @@
             container.append(sticker);
         }
 
-        function renderAnalysis({ profile, matches, stats, issue }) {
+        async function loadUnitValues(result, catalog, isCurrent) {
+            const samples = [];
+            for (let offset = 0; offset < result.matches.length && isCurrent(); offset += 4) {
+                const group = await Promise.all(result.matches.slice(offset, offset + 4).map(async match => {
+                    let exact;
+                    try {
+                        exact = replayUnitValues(match, await client.unitValues(match.id));
+                    } catch {
+                        // Older reports may have no corresponding replay.
+                    }
+                    return { exact, fallback: estimateUnitValues(match, catalog) };
+                }));
+                samples.push(...group);
+            }
+            result.leaders = unitLeaders(samples, catalog);
+            if (lastResult === result) renderUnitValues(result);
+        }
+
+        function renderUnitValues({ matches, leaders }) {
+            const panel = el('unitStickerContainer');
+            panel.replaceChildren();
+            panel.classList.toggle('hidden', !matches.length);
+            if (!matches.length) return;
+            const language = unitMessages[currentLang];
+            if (!leaders) {
+                panel.textContent = language.loading;
+                return;
+            }
+            const colors = { kills: 'text-orange-300', losses: 'text-red-300', spent: 'text-blue-300' };
+            for (const { metric, covered, estimated, score, name } of leaders) {
+                const card = document.createElement('div');
+                card.className = 'unit-sticker ' + colors[metric];
+                card.title = language[metric + 'Help'];
+                const label = document.createElement('span');
+                label.className = 'unit-sticker-label';
+                label.textContent = language[metric];
+                const value = document.createElement('strong');
+                value.className = 'unit-sticker-value';
+                value.textContent = score == null ? language.missing : score === 0 ? language.zero :
+                    name + ' · ' + (estimated ? '≈' : '') + score.toLocaleString() + ' ' + language.points;
+                card.append(label, value);
+                if (estimated || (covered > 0 && covered < matches.length)) {
+                    const coverage = document.createElement('small');
+                    coverage.className = 'unit-sticker-coverage';
+                    const count = covered < matches.length ? covered + '/' + matches.length + ' ' + language.coverage : '';
+                    coverage.textContent = [count, estimated ? language.estimate : ''].filter(Boolean).join(' · ');
+                    card.append(coverage);
+                }
+                panel.append(card);
+            }
+        }
+
+        function renderAnalysis({ profile, matches, stats, issue, leaders }) {
             const t = DICT[currentLang];
             const score = stats.maggotIndex;
             const rankText = rank => rank == null ? '—' : '#' + rank.toFixed(1);
@@ -571,23 +629,7 @@
                 addSticker(stickers, icon + ' ' + t.tags[key], COLOR_STYLES[color]);
             }
 
-            const highlights = new Map();
-            for (const match of matches) {
-                for (const unit of match.me.highlights) {
-                    const total = highlights.get(unit.unitId) ?? { ...unit, spawnCount: 0, totalDamage: 0 };
-                    total.spawnCount += unit.spawnCount;
-                    total.totalDamage += unit.totalDamage;
-                    highlights.set(unit.unitId, total);
-                }
-            }
-            const units = [...highlights.values()];
-            const highlightsPanel = el('unitStickerContainer');
-            highlightsPanel.replaceChildren();
-            const topDamage = [...units].sort((a, b) => b.totalDamage - a.totalDamage)[0];
-            const topSpawn = [...units].sort((a, b) => b.spawnCount - a.spawnCount)[0];
-            if (topDamage?.totalDamage) addSticker(highlightsPanel,
-                '⚡ ' + topDamage.unitName + ' · ' + Math.round(topDamage.totalDamage).toLocaleString(), 'tag-sticker-left text-orange-300');
-            if (topSpawn) addSticker(highlightsPanel, '🛒 ' + topSpawn.unitName + ' ×' + topSpawn.spawnCount, 'tag-sticker-left text-blue-300');
+            renderUnitValues({ matches, leaders });
 
             const labels = { win: t.res_vic, loss: t.res_def, draw: t.res_draw, unknown: text().unknown };
             const colors = { win: 'bg-cyan-600/20 text-cyan-400', loss: 'bg-red-600/20 text-red-400',

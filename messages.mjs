@@ -26,5 +26,20 @@ export function errorMessage(error, lang) {
     return (translations[error?.code] ?? translations.upstream).replace('{s}', error?.retryAfter ?? 30);
 }
 
+export const unitMessages = {
+    zh: { kills: '最高击毁价值', losses: '最高战损价值', spent: '最高出兵花费', loading: '正在读取单位分数…',
+        missing: '无可用回放数据', zero: '无记录', points: '分', coverage: '场', estimate: '含基础价格估算',
+        killsHelp: '该型号击毁的敌方单位总价值', lossesHelp: '该型号阵亡单位的总价值', spentHelp: '该型号的累计出兵投入（含后来回收的单位）' },
+    en: { kills: 'Most destroyed', losses: 'Most lost', spent: 'Most spent', loading: 'Loading unit values…',
+        missing: 'Replay data unavailable', zero: 'None', points: 'pts', coverage: 'matches', estimate: 'Includes base-cost estimates',
+        killsHelp: 'Total value of enemy units destroyed by this type', lossesHelp: 'Total value of this type lost in combat', spentHelp: 'Total deployment cost for this type, including later refunds' },
+    ru: { kills: 'Макс. уничтожено', losses: 'Макс. потери', spent: 'Макс. расходы', loading: 'Загрузка стоимости…',
+        missing: 'Нет данных повтора', zero: 'Нет', points: 'очк.', coverage: 'матчей', estimate: 'Включает базовые цены',
+        killsHelp: 'Стоимость уничтоженных врагов', lossesHelp: 'Стоимость потерянных единиц', spentHelp: 'Затраты на развёртывание с учётом возвращённых единиц' },
+    ja: { kills: '撃破価値トップ', losses: '損失価値トップ', spent: '配備費用トップ', loading: 'ユニット価値を取得中…',
+        missing: 'リプレイデータなし', zero: '該当なし', points: '点', coverage: '試合', estimate: '基本価格による推定を含む',
+        killsHelp: 'この機種が撃破した敵ユニットの合計価値', lossesHelp: 'この機種の損失ユニットの合計価値', spentHelp: 'この機種の配備費用の合計（後に回収したユニットを含む）' }
+};
+
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,
     char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);

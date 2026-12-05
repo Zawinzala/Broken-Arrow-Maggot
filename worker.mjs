@@ -5,7 +5,7 @@ const PAGE_ORIGIN = 'https://zawinzala.github.io';
 const cooldowns = new Map();
 const idPattern = '[1-9][0-9]{0,19}';
 const playerRoute = new RegExp(`^/api/players/(${idPattern})(/recent)?$`);
-const matchRoute = new RegExp(`^/api/matches/(${idPattern})$`);
+const matchRoute = new RegExp(`^/api/matches/(${idPattern})(/unit-values)?$`);
 
 function route(url) {
     const player = playerRoute.exec(url.pathname);
@@ -15,6 +15,8 @@ function route(url) {
             kind: player[2] ? 'recent' : 'player', ttl: 60 };
     }
     if (match && !url.search) {
+        if (match[2]) return { source: GAME, target: `${GAME}/replay/${match[1]}/meta`,
+            kind: 'unit-values', id: match[1], ttl: 86400 };
         return { source: REPORTS, target: `${REPORTS}/fights/fight_${match[1]}.json`, kind: 'report', ttl: 86400 };
     }
     const query = url.searchParams.get('q')?.trim();
@@ -38,6 +40,7 @@ function valid(data, kind) {
     if (kind === 'recent') return Array.isArray(data) && data.every(id => typeof id === 'string');
     if (!isObject(data)) return false;
     if (kind === 'report') return isObject(data.Data) && Object.values(data.Data).some(isObject);
+    if (kind === 'unit-values') return isObject(data.Units) && Array.isArray(data.UnitInfos) && Array.isArray(data.UnitDeaths);
     if (kind === 'search') return Array.isArray(data.players);
     return typeof data.name === 'string' && data.name.trim();
 }
@@ -70,7 +73,7 @@ export async function handleRequest(request, env = {}, context = {}, fetchUpstre
     const remaining = Math.ceil(((cooldowns.get(endpoint.source) ?? 0) - Date.now()) / 1000);
     if (remaining > 0) return error('rate_limited', 429, remaining);
 
-    const signal = AbortSignal.timeout(endpoint.kind === 'report' ? 15000 : 8000);
+    const signal = AbortSignal.timeout(['report', 'unit-values'].includes(endpoint.kind) ? 15000 : 8000);
     try {
         const upstream = await fetchUpstream(endpoint.target, {
             signal, redirect: 'manual', headers: { Accept: 'application/json', 'X-Client': 'Broken-Arrow-Maggot',
@@ -83,7 +86,12 @@ export async function handleRequest(request, env = {}, context = {}, fetchUpstre
         }
         if (upstream.status === 404 && endpoint.kind !== 'search') return error('not_found', 404);
         if (!upstream.ok) return error('upstream', 502);
-        const data = await upstream.json();
+        let data = await upstream.json();
+        if (endpoint.kind === 'unit-values') {
+            const details = data?.details ?? data?.Details;
+            data = String(data?.id ?? data?.Id) === endpoint.id && details ?
+                { Units: details.Units, UnitInfos: details.UnitInfos, UnitDeaths: details.UnitDeaths } : null;
+        }
         if (!valid(data, endpoint.kind)) {
             if ((endpoint.kind === 'player' && isObject(data) && !Object.keys(data).length) ||
                 (endpoint.kind === 'report' && isObject(data) && (!Object.keys(data).length || data.Data === null ||

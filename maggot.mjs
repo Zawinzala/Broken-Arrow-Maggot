@@ -27,24 +27,20 @@ const categories = ['recon', 'infantry', 'vehicles', 'support', 'other', 'helico
 
 function summarizeUnits(units, catalog) {
     const composition = new Map();
-    const highlights = new Map();
-    for (const unit of units) {
+    const deployedUnits = new Map();
+    for (const { instanceId, unit } of units) {
         if (!isObject(unit) || unit.Id == null) continue;
         const unitId = String(unit.Id);
+        deployedUnits.set(instanceId, { unitId, refunded: unit.WasRefunded === true, died: count(unit.DeathTime) > 0 });
         const entry = catalog.get(unitId);
         const categoryKey = categories[entry?.CategoryType] ?? 'other';
         const group = composition.get(categoryKey) ?? { categoryKey, count: 0, totalDamage: 0 };
-        const highlight = highlights.get(unitId) ?? { unitId, unitName: entry?.HUDName || entry?.Name || `#${unitId}`,
-            spawnCount: 0, totalDamage: 0 };
         const damage = count(unit.TotalDamageDealt);
         group.count++;
         group.totalDamage += damage;
-        highlight.spawnCount++;
-        highlight.totalDamage += damage;
         composition.set(categoryKey, group);
-        highlights.set(unitId, highlight);
     }
-    return { unitCategories: [...composition.values()], highlights: [...highlights.values()] };
+    return { unitCategories: [...composition.values()], deployedUnits };
 }
 
 function indexUnits(entries) {
@@ -60,7 +56,7 @@ function indexUnits(entries) {
     for (const [unitId, { owner, unit }] of instances) {
         const sender = senders.get(unitId) ?? owner;
         if (!unitsByOwner.has(sender)) unitsByOwner.set(sender, []);
-        unitsByOwner.get(sender).push(unit);
+        unitsByOwner.get(sender).push({ instanceId: unitId, unit });
     }
     return unitsByOwner;
 }
@@ -130,6 +126,98 @@ export function summarize(matches) {
             me.lScore == null ? null : -me.lScore))), validMatches: matches.length, history };
 }
 
+export const UNIT_METRICS = ['kills', 'losses', 'spent'];
+
+export function replayUnitValues(match, details) {
+    if (!isObject(details?.Units) || !Array.isArray(details.UnitInfos) || !Array.isArray(details.UnitDeaths)) return null;
+    const teams = new Map([...match.ally, ...match.enemy].map(player => [player.id, player.teamId]));
+    const units = new Map();
+    for (const [id, instance] of Object.entries(details.Units)) {
+        const info = details.UnitInfos[instance?.InfoIndex];
+        const cost = /^\d+$/.test(String(info?.Cost)) ? Number(info.Cost) : null;
+        if (!/^\d+$/.test(String(info?.UnitId)) || String(instance.NetId ?? id) !== id) continue;
+        units.set(id, { owner: String(instance.ClientId), unitId: String(info.UnitId),
+            cost: Number.isSafeInteger(cost) ? cost : null });
+    }
+
+    const owned = match.me.deployedUnits;
+    const totals = Object.fromEntries(UNIT_METRICS.map(metric => [metric, new Map()]));
+    const add = (metric, unitId, score) => totals[metric].set(unitId, (totals[metric].get(unitId) ?? 0) + score);
+    const sum = metric => [...totals[metric].values()].reduce((a, b) => a + b, 0);
+    let allPrices = true;
+    for (const [id, reportUnit] of owned) {
+        const unit = units.get(id);
+        if (unit?.cost == null || unit.unitId !== reportUnit.unitId) allPrices = false;
+        else add('spent', unit.unitId, unit.cost);
+    }
+    const victims = new Map();
+    let killsVerified = true;
+    let lossesVerified = allPrices;
+    for (const death of details.UnitDeaths) {
+        const victimId = String(death?.VictimNetId);
+        const killerId = String(death?.KillerNetId);
+        const victim = units.get(victimId);
+        const killer = units.get(killerId);
+        const previous = victims.get(victimId);
+        if (victims.has(victimId)) {
+            if (previous !== killerId && (killer?.owner === match.me.id || units.get(previous)?.owner === match.me.id)) killsVerified = false;
+            continue;
+        }
+        victims.set(victimId, killerId);
+        if (owned.has(victimId) && !owned.get(victimId).refunded) {
+            if (victim?.cost == null) lossesVerified = false;
+            else add('losses', victim.unitId, victim.cost);
+        }
+        if (killer?.owner !== match.me.id) continue;
+        const victimTeam = teams.get(victim?.owner);
+        if (victimTeam === match.me.teamId) continue;
+        if (victimTeam == null || victim.cost == null) killsVerified = false;
+        else add('kills', killer.unitId, victim.cost);
+    }
+    return {
+        kills: killsVerified && sum('kills') === match.me.kScore ? totals.kills : null,
+        losses: lossesVerified && sum('losses') >= match.me.lScore ? totals.losses : null,
+        spent: allPrices && sum('spent') === match.me.investment ? totals.spent : null
+    };
+}
+
+export function estimateUnitValues(match, catalog) {
+    const units = [...match.me.deployedUnits.values()];
+    const estimate = (selected, reportedTotal) => {
+        if (!selected.length && reportedTotal > 0) return null;
+        const totals = new Map();
+        for (const { unitId } of selected) {
+            const cost = catalog.get(unitId)?.Cost;
+            if (!Number.isSafeInteger(cost) || cost <= 0) return null;
+            totals.set(unitId, (totals.get(unitId) ?? 0) + cost);
+        }
+        return totals;
+    };
+    return {
+        losses: estimate(units.filter(unit => unit.died && !unit.refunded), match.me.lScore),
+        spent: estimate(units, match.me.investment)
+    };
+}
+
+export function unitLeaders(samples, catalog) {
+    return UNIT_METRICS.map(metric => {
+        const totals = new Map();
+        let covered = 0;
+        let estimated = false;
+        for (const sample of samples) {
+            const values = sample?.exact?.[metric] ?? sample?.fallback?.[metric];
+            if (!values) continue;
+            covered++;
+            if (!sample.exact?.[metric]) estimated = true;
+            for (const [id, score] of values) totals.set(id, (totals.get(id) ?? 0) + score);
+        }
+        const [id, score] = [...totals].sort(([aId, a], [bId, b]) => b - a || Number(aId) - Number(bId))[0] ?? [];
+        const entry = catalog.get(id);
+        return { metric, covered, estimated, score: covered ? score ?? 0 : null,
+            name: score > 0 ? entry?.HUDName || entry?.Name || `#${id}` : null };
+    });
+}
+
 export class ApiError extends Error {
     constructor(code, retryAfter = 0) {
         super(code);
@@ -154,7 +242,7 @@ export function createClient({ base = '', fetcher = fetch } = {}) {
         }
     }
 
-    function get(path, source, ttl) {
+    function get(path, source, ttl, queued = false) {
         const entry = cached.get(path);
         if (entry && entry.expires > Date.now()) {
             cached.delete(path);
@@ -183,7 +271,7 @@ export function createClient({ base = '', fetcher = fetch } = {}) {
             if (cached.size > 128) cached.delete(cached.keys().next().value);
             return data;
         };
-        const request = (source === 'report' ? new Promise((resolve, reject) => {
+        const request = (queued ? new Promise((resolve, reject) => {
             queue.push({ job, resolve, reject });
             drain();
         }) : job()).finally(() => inFlight.delete(path));
@@ -201,7 +289,11 @@ export function createClient({ base = '', fetcher = fetch } = {}) {
     const resolve = query => isPlayerId(query) ? Promise.resolve([{ id: query }]) : search(query);
     const report = (id, catalog) => {
         if (!matchIdPattern.test(id)) throw new ApiError('invalid');
-        return get(`/api/matches/${id}`, 'report', 86400000).then(data => normalizeReport(id, data, catalog));
+        return get(`/api/matches/${id}`, 'report', 86400000, true).then(data => normalizeReport(id, data, catalog));
+    };
+    const unitValues = id => {
+        if (!matchIdPattern.test(id)) throw new ApiError('invalid');
+        return get(`/api/matches/${id}/unit-values`, 'game', 86400000, true);
     };
 
     async function analyze(id, { catalog, onProgress = () => {}, isCurrent = () => true } = {}) {
@@ -236,7 +328,7 @@ export function createClient({ base = '', fetcher = fetch } = {}) {
         return { profile, matches, stats, issue };
     }
 
-    return { analyze, report, resolve, search };
+    return { analyze, report, resolve, search, unitValues };
 }
 
 const configuredBase = globalThis.MAGGOT_API_BASE?.replace(/\/+$/, '') ?? '';

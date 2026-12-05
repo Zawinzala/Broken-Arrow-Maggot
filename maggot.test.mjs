@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createClient, normalizeReport, rankMatch, scoreFromRanks } from './maggot.mjs';
+import { createClient, estimateUnitValues, normalizeReport, rankMatch, replayUnitValues, scoreFromRanks, unitLeaders } from './maggot.mjs';
 import { handleRequest } from './worker.mjs';
 
 const playerId = '1';
@@ -54,8 +54,50 @@ test('counts a transferred unit once, with its original owner', () => {
     report.Data[1].TransferredUnits = { instance: { Id: 1 } };
     report.Data[2].UnitData = { instance: { Id: 1, TotalDamageDealt: 200 } };
     const normalized = normalizeReport('100', report, new Map([['1', { Name: 'BTR-82', CategoryType: 2 }]]));
-    assert.deepEqual(normalized.team0[0].highlights, [{ unitId: '1', unitName: 'BTR-82', spawnCount: 1, totalDamage: 200 }]);
-    assert.deepEqual(normalized.team0[1].highlights, []);
+    assert.deepEqual([...normalized.team0[0].deployedUnits], [['instance', { unitId: '1', refunded: false, died: false }]]);
+    assert.equal(normalized.team0[0].unitCategories[0].totalDamage, 200);
+    assert.equal(normalized.team0[1].deployedUnits.size, 0);
+});
+
+test('ranks three separate unit values by actual replay prices and labels partial coverage', () => {
+    const report = fixture();
+    Object.assign(report.Data[1], { DestructionScore: 600, LossesScore: 180, TotalSpawnedUnitScore: 850,
+        UnitData: { 11: { Id: 1 }, 12: { Id: 2 }, 13: { Id: 3, WasRefunded: true } } });
+    const match = rankMatch(normalizeReport('100', report, new Map()), '1');
+    const details = {
+        UnitInfos: [{ UnitId: '1', Cost: '150' }, { UnitId: '2', Cost: '180' }, { UnitId: '3', Cost: '520' },
+            { UnitId: '4', Cost: '600' }],
+        Units: { 11: { ClientId: '1', InfoIndex: '0' }, 12: { ClientId: '1', InfoIndex: '1' },
+            13: { ClientId: '1', InfoIndex: '2' }, 14: { ClientId: '6', InfoIndex: '3' } },
+        UnitDeaths: [{ KillerNetId: '11', VictimNetId: '14' }, { KillerNetId: '14', VictimNetId: '12' },
+            { KillerNetId: '11', VictimNetId: '13' }]
+    };
+    const sample = replayUnitValues(match, details);
+    const catalog = new Map([['1', { Name: 'Attacker' }], ['2', { Name: 'Lost unit' }], ['3', { Name: 'Refunded unit' }]]);
+    assert.deepEqual(unitLeaders([{ exact: sample }, { exact: sample }, null], catalog), [
+        { metric: 'kills', name: 'Attacker', score: 1200, covered: 2, estimated: false },
+        { metric: 'losses', name: 'Lost unit', score: 360, covered: 2, estimated: false },
+        { metric: 'spent', name: 'Refunded unit', score: 1040, covered: 2, estimated: false }
+    ]);
+    details.UnitInfos[3].Cost = '610';
+    assert.equal(replayUnitValues(match, details).kills, null);
+    delete details.UnitInfos[2].Cost;
+    assert.equal(replayUnitValues(match, details).spent, null);
+});
+
+test('estimates only losses and spending from known base prices when replays are missing', () => {
+    const report = fixture();
+    Object.assign(report.Data[1], { UnitData: { 11: { Id: 1, DeathTime: 10 }, 12: { Id: 2, WasRefunded: true, DeathTime: 11 } },
+        TotalSpawnedUnitScore: 480 });
+    const match = rankMatch(normalizeReport('100', report, new Map()), '1');
+    const catalog = new Map([['1', { Cost: 120, Name: 'Destroyed unit' }], ['2', { Cost: 260, Name: 'Returned unit' }]]);
+    assert.deepEqual(unitLeaders([{ fallback: estimateUnitValues(match, catalog) }], catalog), [
+        { metric: 'kills', name: null, score: null, covered: 0, estimated: false },
+        { metric: 'losses', name: 'Destroyed unit', score: 120, covered: 1, estimated: true },
+        { metric: 'spent', name: 'Returned unit', score: 260, covered: 1, estimated: true }
+    ]);
+    catalog.delete('2');
+    assert.equal(estimateUnitValues(match, catalog).spent, null);
 });
 
 test('uses exact Steam64 strings and returns all nickname candidates', async () => {
@@ -135,4 +177,16 @@ test('worker routes fixed upstreams, enforces CORS and never caches empty or fai
     }), {}, {}, fetcher)).status, 403);
     assert.deepEqual(calls, ['https://api.brokenarrowgame.tech/user/1', 'https://s3.brokenarrowgame.tech/fights/fight_100.json',
         'https://bot.batrace.top/api/players/search?q=Hello%26limit%3D100&limit=20']);
+});
+
+test('worker exposes unit replay fields for the requested match only', async () => {
+    const request = new Request('https://worker.example/api/matches/100/unit-values');
+    const details = { UnitInfos: [], UnitDeaths: [], Units: {}, FightStatistic: { Data: {} } };
+    const result = await handleRequest(request, {}, {}, async url => {
+        assert.equal(url, 'https://api.brokenarrowgame.tech/replay/100/meta');
+        return Response.json({ id: '100', details, clientNames: ['unused'] });
+    });
+    assert.deepEqual(await result.json(), { UnitInfos: [], UnitDeaths: [], Units: {} });
+    const mismatch = await handleRequest(request, {}, {}, async () => Response.json({ id: '101', details }));
+    assert.equal(mismatch.status, 502);
 });
