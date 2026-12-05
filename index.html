@@ -117,6 +117,7 @@
                 <button onclick="openMatchSearchModal()" class="text-slate-400 text-xs md:text-sm hover:text-cyan-400 transition flex items-center gap-2 group p-2">
                     <span id="lbl_find_match_btn" class="border-b border-dotted border-slate-600 group-hover:border-cyan-400">只知道对局 ID？通过对局查玩家</span>
                 </button>
+                <a id="batchLink" href="batch.html" class="text-center text-xs text-cyan-300 hover:underline">批量查询</a>
             </div>
             
             <div id="historyContainer" class="flex flex-wrap justify-center gap-2 md:gap-3 mt-6 md:mt-8"></div>
@@ -124,14 +125,14 @@
 
         <div id="loading" class="hidden text-center py-12 max-w-lg mx-auto">
             <div class="flex justify-between text-sm font-bold text-slate-300 mb-2">
-                <span id="loadStatus">Initializing...</span>
+                <span id="loadStatus" role="status">Initializing...</span>
                 <span id="loadPercent">0%</span>
             </div>
             <div class="load-progress-bg"><div id="loadProgressFill" class="load-progress-fill"></div></div>
             <p class="text-xs text-slate-500 mt-3 font-mono font-medium" id="loadDetail">Fetching App API...</p>
         </div>
 
-        <div id="errorArea" class="hidden mb-10 max-w-2xl mx-auto bg-red-900/30 border border-red-500/50 text-red-100 p-6 rounded-3xl text-base text-center font-bold">
+        <div id="errorArea" role="alert" class="hidden mb-10 max-w-2xl mx-auto bg-red-900/30 border border-red-500/50 text-red-100 p-6 rounded-3xl text-base text-center font-bold">
             <span id="errorMsg">Unknown Error</span>
         </div>
 
@@ -162,7 +163,7 @@
                     <div class="text-center"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_kdr">平均 KD 排名</div><div class="text-xl md:text-2xl font-mono font-black text-cyan-400" id="ref_avgKDR">#0.0</div></div>
                     <div class="text-center"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_kr">平均击杀排名</div><div class="text-xl md:text-2xl font-mono font-black text-green-400" id="ref_avgKR">#0.0</div></div>
                     <div class="text-center"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_dr">爱兵如子排名</div><div class="text-xl md:text-2xl font-mono font-black text-red-400" id="ref_avgDR">#0.0</div></div>
-                    <div class="text-center"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_or">平均MVP排名</div><div class="text-xl md:text-2xl font-mono font-black text-blue-400" id="ref_avgOR">#0.0</div></div>
+                    <div class="text-center"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_or">平均贡献排名</div><div class="text-xl md:text-2xl font-mono font-black text-blue-400" id="ref_avgOR">#0.0</div></div>
                     <div class="text-center col-span-2 md:col-span-1"><div class="text-[10px] md:text-xs text-slate-500 uppercase font-black mb-1" id="lbl_ref_wr">最近 12 局胜率</div><div class="text-xl md:text-2xl font-mono font-black text-yellow-400" id="ref_WR">0%</div></div>
                 </div>
             </div>
@@ -182,10 +183,10 @@
             <button onclick="closeSearchModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">✕</button>
             <h2 id="modal_title" class="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 mb-4 text-center">玩家查询</h2>
             <div class="flex gap-2 mb-2">
-                <input type="text" id="modalSearchInput" class="bg-slate-800 border border-slate-600 text-white text-sm rounded-lg w-full p-3" placeholder="输入游戏用户名..." onkeydown="if(event.key === 'Enter') doNameSearch()">
-                <button onclick="doNameSearch()" id="modal_btn_search" class="text-white bg-orange-600 hover:bg-orange-700 rounded-lg px-6 py-3">查询</button>
+                <input type="text" id="modalSearchInput" class="bg-slate-800 border border-slate-600 text-white text-sm rounded-lg min-w-0 w-full p-3" placeholder="输入游戏用户名..." onkeydown="if(event.key === 'Enter') doNameSearch()">
+                <button onclick="doNameSearch()" id="modal_btn_search" class="text-white bg-orange-600 hover:bg-orange-700 rounded-lg shrink-0 px-4 md:px-6 py-3">查询</button>
             </div>
-            <div id="modalStatusMsg" class="text-xs text-slate-400 min-h-[1.5rem] mb-2 pl-1"></div>
+            <div id="modalStatusMsg" role="status" class="text-xs text-slate-400 min-h-[1.5rem] mb-2 pl-1"></div>
             <div id="modalResultList" class="hidden rounded-xl overflow-hidden max-h-[300px] overflow-y-auto flex flex-col gap-1 pr-1 custom-scrollbar"></div>
         </div>
     </div>
@@ -195,10 +196,10 @@
             <button onclick="closeMatchSearchModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white z-10">✕</button>
             <h2 id="modal_match_title" class="text-xl md:text-2xl font-black text-cyan-400 mb-6 text-center">通过对局查找玩家</h2>
             <div class="flex gap-2 mb-4">
-                <input type="text" id="matchIdInput" class="bg-slate-800 border border-slate-600 text-white rounded-xl w-full p-4 font-mono" placeholder="输入对局 ID..." onkeydown="if(event.key === 'Enter') doMatchSearch()">
-                <button onclick="doMatchSearch()" id="modal_match_btn_search" class="text-white bg-cyan-600 hover:bg-cyan-500 rounded-xl px-6 py-4 font-bold">获取战绩</button>
+                <input type="text" id="matchIdInput" inputmode="numeric" class="bg-slate-800 border border-slate-600 text-white rounded-xl min-w-0 w-full p-3 md:p-4 font-mono" placeholder="输入对局 ID..." onkeydown="if(event.key === 'Enter') doMatchSearch()">
+                <button onclick="doMatchSearch()" id="modal_match_btn_search" class="text-white bg-cyan-600 hover:bg-cyan-500 rounded-xl shrink-0 px-3 md:px-6 py-3 md:py-4 font-bold">获取战绩</button>
             </div>
-            <div id="matchModalStatus" class="text-xs mb-4 pl-1 text-center min-h-[1rem]"></div>
+            <div id="matchModalStatus" role="status" class="text-xs mb-4 pl-1 text-center min-h-[1rem]"></div>
             <div id="matchModalResultArea" class="hidden flex-1 overflow-y-auto custom-scrollbar pr-2">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div id="matchModalTeam0" class="space-y-1"></div>
@@ -231,7 +232,7 @@
                         <div class="stat-grid-value text-red-100" id="pd_loss">0</div>
                     </div>
                     <div class="stat-grid-item bg-blue-900/20 border-blue-500/30">
-                        <div class="stat-grid-label text-blue-300">MVP得分</div>
+                        <div class="stat-grid-label text-blue-300" id="objectiveLabel">占点</div>
                         <div class="stat-grid-value text-blue-100" id="pd_obj">0</div>
                     </div>
                     <div class="stat-grid-item bg-yellow-900/20 border-yellow-500/30">
@@ -246,6 +247,7 @@
                     <div class="stat-grid-item"><div class="stat-grid-label">出兵投入</div><div class="stat-grid-value text-slate-300" id="pd_units">0</div></div>
                     <div class="stat-grid-item"><div class="stat-grid-label">退款回收</div><div class="stat-grid-value text-emerald-400" id="pd_refund">0</div></div>
                     <div class="stat-grid-item"><div class="stat-grid-label">投资回报率</div><div class="stat-grid-value text-pink-400" id="pd_roi">0</div></div>
+                    <div class="stat-grid-item"><div class="stat-grid-label">友军使用补给</div><div class="stat-grid-value text-cyan-200" id="pd_supply">0</div></div>
                 </div>
 
                 <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 border-b border-white/10 pb-1">Class Preferences</h3>
@@ -254,17 +256,30 @@
         </div>
     </div>
 
-    <script>
-        let CURRENT_MATCH_STATS = []; 
+    <script src="api-config.js"></script>
+    <script type="module">
+        import { client, MATCH_GOAL } from './maggot.mjs';
+        import { escapeHtml, errorMessage, messages } from './messages.mjs';
 
-        const API = {
-            INFO: (id) => `https://app.batrace.top/api/players/info?stbid=${id}`,
-            ANALYSIS: (id) => `https://app.batrace.top/api/analysis/player?stbid=${id}`,
-            MATCH: (id) => `https://app.batrace.top/api/analysis/match?matchid=${id}`,
-            SEARCH: (q) => `https://app.batrace.top/api/players/search?q=${encodeURIComponent(q)}&limit=20`
-        };
+        let CURRENT_MATCH_STATS = [];
 
-        const CONFIG = { MATCH_GOAL: 12, MIN_PLAYERS: 10 };
+        const el = id => document.getElementById(id);
+        const text = () => messages[currentLang];
+        let lookup = 0;
+        let modalLookup = 0;
+        let lastResult;
+        let catalogRequest;
+
+        function loadCatalog() {
+            catalogRequest ??= fetch('./units.json').then(r => {
+                if (!r.ok) throw new Error('Unit catalog unavailable');
+                return r.json();
+            }).then(units => new Map(units.map(unit => [String(unit.Id), unit]))).catch(() => {
+                catalogRequest = undefined;
+                return new Map();
+            });
+            return catalogRequest;
+        }
 
         const BREAKDOWN_DEFS = {
             destruction: { icon: '⚔️', color: 'text-red-400' },
@@ -294,54 +309,54 @@
 
         const DICT = {
             zh: {
-                title: "断箭蛆指数（暂停维护）", subtitle: "Broken Arrow Behavior Analysis", placeholder: "输入内部数字 ID...", 
+                title: "断箭蛆指数", subtitle: "Broken Arrow Behavior Analysis", placeholder: "昵称、Steam64 或游戏内 ID",
                 check: "开始检测", loading: "获取数据中...", maggot_index_title: "综合评价",
                 god_range: "神", maggot_range: "蛆", history_title: "最近 12 局有效对局", 
                 find_id_btn: "不知道 ID？通过用户名查找", find_match_btn: "只知道对局 ID？通过对局查玩家",
-                kill: "击杀", loss: "损失", obj: "MVP",
+                kill: "击杀", loss: "损失",
                 levels: ["👑 神", "🦁 团队支柱", "😐 平平淡淡", "🐛 有点蛆", "💩 蛆！"],
                 trend_up: "🚀 最近变强", trend_down: "📉 最近变蛆", trend_flat: "➡️ 实力平稳",
                 err_net: "网络错误，由于跨域限制或接口宕机", err_insufficient: "有效对局不足 12 局",
-                lbl_ref_kdr: "平均 KD 排名", lbl_ref_kr: "平均击杀排名", lbl_ref_dr: "生存/经济排名", lbl_ref_or: "MVP得分排名", lbl_ref_wr: "最近 12 局胜率",
+                lbl_ref_kdr: "平均 KD 排名", lbl_ref_kr: "平均击杀排名", lbl_ref_dr: "生存/经济排名", lbl_ref_wr: "最近 12 局胜率",
                 res_vic: "胜利", res_def: "失败", res_draw: "平局",
                 tags: { destruction: "歼灭大师", damage: "火力投送", dlRatio: "爱兵如子", efficiency: "精打细算", objectives: "攻防专家", supply: "战场奶妈" }
             },
             en: {
-                title: "BA Maggot Index（暂停维护）", subtitle: "Broken Arrow Analytics", placeholder: "Numeric ID...", 
+                title: "BA Maggot Index", subtitle: "Broken Arrow Analytics", placeholder: "Nickname, Steam64 or game ID",
                 check: "ANALYZE", loading: "Fetching API...", maggot_index_title: "PERFORMANCE RATING",
                 god_range: "GOD", maggot_range: "MAGGOT", history_title: "Last 12 Valid Matches",
                 find_id_btn: "Search by Name", find_match_btn: "Search by Match",
-                kill: "Kills", loss: "Losses", obj: "MVP",
+                kill: "Kills", loss: "Losses",
                 levels: ["👑 GODLIKE", "🦁 CARRY", "😐 AVERAGE", "🐛 BitMaggot", "💩 MAGGOT!"],
                 trend_up: "🚀 Getting Stronger", trend_down: "📉 Slumping", trend_flat: "➡️ Consistent",
                 err_net: "Network/CORS Error", err_insufficient: "Need 12+ matches",
-                lbl_ref_kdr: "KD Rank", lbl_ref_kr: "Kill Rank", lbl_ref_dr: "Econ Rank", lbl_ref_or: "MVP Score Rank", lbl_ref_wr: "Win Rate",
+                lbl_ref_kdr: "KD Rank", lbl_ref_kr: "Kill Rank", lbl_ref_dr: "Econ Rank", lbl_ref_wr: "Win Rate",
                 res_vic: "VICTORY", res_def: "DEFEAT", res_draw: "DRAW",
                 tags: { destruction: "Master Destroyer", damage: "Firepower", dlRatio: "Survivor", efficiency: "Efficient", objectives: "Objective Expert", supply: "Logistics" }
             },
             ru: {
-                title: "BA Maggot Index（暂停维护）", subtitle: "Broken Arrow Analytics", placeholder: "Числовой ID...", 
+                title: "BA Maggot Index", subtitle: "Broken Arrow Analytics", placeholder: "Ник, Steam64 или игровой ID",
                 check: "АНАЛИЗ", loading: "Загрузка API...", maggot_index_title: "РЕЙТИНГ ЭФФЕКТИВНОСТИ",
                 god_range: "БОГ", maggot_range: "ЛИЧИНКА", history_title: "Последние 12 матчей",
                 find_id_btn: "Поиск по имени", find_match_btn: "Поиск по ID матча",
-                kill: "Убийства", loss: "Потери", obj: "MVP",
+                kill: "Убийства", loss: "Потери",
                 levels: ["👑 БОГ", "🦁 ТАЩЕР", "😐 СРЕДНЕ", "🐛 НЕМНОГО ЛИЧИНКА", "💩 ЛИЧИНКА!"],
                 trend_up: "🚀 На подъеме", trend_down: "📉 Спад", trend_flat: "➡️ Стабильно",
                 err_net: "Ошибка сети/CORS", err_insufficient: "Нужно 12+ матчей",
-                lbl_ref_kdr: "Ранг KD", lbl_ref_kr: "Ранг убийств", lbl_ref_dr: "Ранг экономии", lbl_ref_or: "Ранг MVP", lbl_ref_wr: "Винрейт (12 игр)",
+                lbl_ref_kdr: "Ранг KD", lbl_ref_kr: "Ранг убийств", lbl_ref_dr: "Ранг экономии", lbl_ref_wr: "Винрейт (12 игр)",
                 res_vic: "ПОБЕДА", res_def: "ПОРАЖЕНИЕ", res_draw: "НИЧЬЯ",
                 tags: { destruction: "Мастер-убийца", damage: "Огневая мощь", dlRatio: "Выживаемость", efficiency: "Эффективность", objectives: "Захват", supply: "Снабжение" }
             },
             ja: {
-                title: "BA Maggot Index(暂停维护)", subtitle: "Broken Arrow Analytics", placeholder: "数字IDを入力...", 
+                title: "BA Maggot Index", subtitle: "Broken Arrow Analytics", placeholder: "名前、Steam64、ゲーム内ID",
                 check: "分析開始", loading: "API取得中...", maggot_index_title: "パフォーマンス評価",
                 god_range: "神", maggot_range: "地雷", history_title: "直近12試合の記録",
                 find_id_btn: "名前で検索", find_match_btn: "マッチIDで検索",
-                kill: "撃破", loss: "損失", obj: "MVP",
+                kill: "撃破", loss: "損失",
                 levels: ["👑 神様", "🦁 キャリー", "😐 一般兵", "🐛 微地雷", "💩 超地雷"],
                 trend_up: "🚀 調子上昇中", trend_down: "📉 調子低下中", trend_flat: "➡️ 実力安定",
                 err_net: "通信エラー", err_insufficient: "データ不足（12試合未満）",
-                lbl_ref_kdr: "KDランク", lbl_ref_kr: "撃破ランク", lbl_ref_dr: "経済ランク", lbl_ref_or: "MVPスコアランク", lbl_ref_wr: "勝率 (直近12戦)",
+                lbl_ref_kdr: "KDランク", lbl_ref_kr: "撃破ランク", lbl_ref_dr: "経済ランク", lbl_ref_wr: "勝率 (直近12戦)",
                 res_vic: "勝利", res_def: "敗北", res_draw: "引分",
                 tags: { destruction: "殲滅マスター", damage: "火力投射", dlRatio: "生存の達人", efficiency: "効率的", objectives: "攻防エキスパート", supply: "戦場の母" }
             }
@@ -351,9 +366,12 @@
         const HISTORY_KEY = 'ba_maggot_v4_history';
 
         function setLang(l) {
-            currentLang = l; localStorage.setItem('ba_lang', l); 
+            currentLang = Object.hasOwn(DICT, l) ? l : 'zh';
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : currentLang;
+            localStorage.setItem('ba_lang', currentLang);
             document.title = DICT[currentLang].title + " V4";
             updateUIStrings();
+            if (lastResult) renderAnalysis(lastResult);
         }
 
         function updateUIStrings() {
@@ -370,7 +388,11 @@
             document.getElementById('lbl_ref_kdr').innerText = t.lbl_ref_kdr;
             document.getElementById('lbl_ref_kr').innerText = t.lbl_ref_kr;
             document.getElementById('lbl_ref_dr').innerText = t.lbl_ref_dr;
-            document.getElementById('lbl_ref_or').innerText = t.lbl_ref_or;
+            el('lbl_ref_or').innerText = text().contribution;
+            el('batchLink').textContent = text().batch;
+            el('lbl_find_id_btn').textContent = t.find_id_btn;
+            el('lbl_find_match_btn').textContent = t.find_match_btn;
+            el('objectiveLabel').textContent = text().objectives;
             document.getElementById('lbl_ref_wr').innerText = t.lbl_ref_wr;
 
             ['zh', 'en', 'ru', 'ja'].forEach(lang => {
@@ -381,21 +403,42 @@
         window.onload = () => {
             setLang(localStorage.getItem('ba_lang') || 'zh');
             renderHistory();
+            const query = new URLSearchParams(location.search);
+            const input = query.get('playerId') || query.get('steamId');
+            if (input) {
+                el('steamInput').value = input;
+                handleCheck();
+            }
         };
 
-        function renderHistory() {
-            const h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-            document.getElementById('historyContainer').innerHTML = h.map(x => `
-                <div class="history-chip">
-                    <span class="font-bold" onclick="document.getElementById('steamInput').value='${x.id}'; handleCheck();">${x.name}</span>
-                    <span class="history-del cursor-pointer" onclick="removeHistory('${x.id}')">×</span>
-                </div>
-            `).join('');
+        function historyItems() {
+            try {
+                const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                return Array.isArray(items) ? items.filter(item => item && /^[0-9]+$/.test(item.id)) : [];
+            } catch {
+                return [];
+            }
         }
-        
-        function removeHistory(id) {
-            let h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(h.filter(x => x.id !== id))); renderHistory();
+
+        function renderHistory() {
+            el('historyContainer').replaceChildren(...historyItems().map(({ id, name }) => {
+                const chip = document.createElement('div');
+                chip.className = 'history-chip';
+                const player = document.createElement('button');
+                player.className = 'font-bold';
+                player.textContent = name;
+                player.onclick = () => { el('steamInput').value = id; handleCheck(); };
+                const remove = document.createElement('button');
+                remove.className = 'history-del';
+                remove.textContent = '×';
+                remove.setAttribute('aria-label', 'Remove ' + name);
+                remove.onclick = () => {
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(historyItems().filter(item => item.id !== id)));
+                    renderHistory();
+                };
+                chip.append(player, remove);
+                return chip;
+            }));
         }
 
         function updateProgress(percent, status, detail) {
@@ -405,360 +448,167 @@
             document.getElementById('loadDetail').innerText = detail;
         }
 
-        async function robustFetch(url, attempt = 0) {
-            const proxies = [
-                (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
-                (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}&cb=${Date.now()}`,
-                (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`
-            ];
-            try {
-                const fetchUrl = proxies[attempt](url);
-                const r = await fetch(fetchUrl);
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                const d = await r.json();
-                if (d && d.contents) return typeof d.contents === 'string' ? JSON.parse(d.contents) : d.contents;
-                return d;
-            } catch (e) {
-                if (attempt < proxies.length - 1) return robustFetch(url, attempt + 1);
-                throw new Error(DICT[currentLang].err_net);
-            }
-        }
-
-        async function fetchWithCache(url, cacheType = 'DEFAULT') {
-            const cacheKey = 'ba_cache_' + url.replace(/[^a-zA-Z0-9]/g, '_').slice(-50);
-            
-            // 将所有接口的缓存失效时间统一设置为 5 分钟 (5 * 60 * 1000 毫秒)
-            const expireMs = 5 * 60 * 1000;
-            
-            try {
-                const cached = sessionStorage.getItem(cacheKey);
-                if (cached) {
-                    const parsed = JSON.parse(cached);
-                    if (Date.now() - parsed.timestamp < expireMs) {
-                        return parsed.data;
-                    }
-                }
-            } catch (e) {
-                console.warn("Cache read error", e);
-            }
-
-            const data = await robustFetch(url);
-            
-            try {
-                sessionStorage.setItem(cacheKey, JSON.stringify({
-                    timestamp: Date.now(),
-                    data: data
-                }));
-            } catch (e) {
-                console.warn("Cache write limit reached, clearing session storage...");
-                try {
-                    sessionStorage.clear();
-                    sessionStorage.setItem(cacheKey, JSON.stringify({
-                        timestamp: Date.now(),
-                        data: data
-                    }));
-                } catch(err) {
-                    console.error("Cache saving failed", err);
-                }
-            }
-
-            return data;
-        }
-
         async function handleCheck() {
-            let input = document.getElementById('steamInput').value.trim();
-            if(!input) return;
-            
-            document.getElementById('errorArea').classList.add('hidden');
-            document.getElementById('loading').classList.remove('hidden');
-            document.getElementById('resultPanel').classList.add('hidden');
-            document.getElementById('rightStickerContainer').innerHTML = '';
-            document.getElementById('unitStickerContainer').innerHTML = '';
-
+            const input = el('steamInput').value.trim();
+            if (!input) return;
+            const token = ++lookup;
+            const isCurrent = () => token === lookup;
+            el('errorArea').classList.add('hidden');
+            el('loading').classList.remove('hidden');
+            updateProgress(0, text().progress, '');
             try {
-                updateProgress(5, "Resolving...", "Checking ID");
-
-                if (isNaN(input)) {
-                    const searchRes = await fetchWithCache(API.SEARCH(input), 'DEFAULT');
-                    if (!searchRes.players || searchRes.players.length === 0) throw new Error("Player not found.");
-                    input = searchRes.players[0].id.toString();
+                const candidates = await client.resolve(input);
+                if (!isCurrent()) return;
+                if (!candidates.length) {
+                    showError(text().empty);
+                    return;
                 }
-
-                updateProgress(15, "Connecting...", "Fetching Player Stats...");
-                const infoRes = await fetchWithCache(API.INFO(input), 'DEFAULT');
-                const analysisRes = await fetchWithCache(API.ANALYSIS(input), 'DEFAULT');
-                
-                if (!infoRes.last_fights_data || infoRes.last_fights_data.length === 0) {
-                    throw new Error("No recent matches found.");
+                if (candidates.length > 1) {
+                    openSearchModal();
+                    el('modalSearchInput').value = input;
+                    showCandidates(candidates);
+                    return;
                 }
-
-                const matchIds = infoRes.last_fights_data.slice(0, 30); // 多获取几局用于 ELO 过滤
-                let validMatches = [];
-                
-                updateProgress(30, "Downloading...", "Fetching Match Details");
-
-                for (let i = 0; i < matchIds.length; i++) {
-                    if (validMatches.length >= CONFIG.MATCH_GOAL) break;
-                    try {
-                        const mid = matchIds[i];
-                        const trendData = analysisRes.trend?.points?.find(t => String(t.matchId) === String(mid));
-                        
-                        // 核心：严格校验该局是否有实质的 ELO 变动，以此剔除不正常的对局
-                        if (!trendData || Math.abs(trendData.ratingAfter - trendData.ratingBefore) < 0.01) {
-                            continue;
-                        }
-
-                        const matchData = await fetchWithCache(API.MATCH(mid), 'MATCH');
-                        if (matchData && matchData.mvpRanking && matchData.mvpRanking.length >= CONFIG.MIN_PLAYERS) {
-                            validMatches.push(formatNewMatchData(mid, matchData, input, trendData));
-                        }
-                    } catch(e) { console.warn("Skip match", e); }
-                    updateProgress(30 + Math.floor((i/matchIds.length)*60), "Processing...", `Parsed ${validMatches.length} Matches`);
+                const id = String(candidates[0].id);
+                const catalog = await loadCatalog();
+                if (!isCurrent()) return;
+                const result = await client.analyze(id, { catalog, isCurrent, onProgress: ({ checked, total, valid }) => {
+                    if (isCurrent()) updateProgress(Math.min(99, Math.round(100 * Math.max(checked / total, valid / MATCH_GOAL))),
+                        text().progress, `${text().samples} ${valid}/${MATCH_GOAL}`);
+                } });
+                if (!isCurrent()) return;
+                if (result.issue && lastResult?.profile.id === id && lastResult.stats.maggotIndex != null) {
+                    showError(errorMessage(result.issue, currentLang));
+                    return;
                 }
-
-                if (validMatches.length < CONFIG.MATCH_GOAL) throw new Error(DICT[currentLang].err_insufficient);
-
-                updateProgress(100, "Done", "Rendering...");
-
-                let h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-                h = h.filter(x => x.id !== input);
-                h.unshift({ id: input, name: infoRes.info.name });
+                lastResult = result;
+                const h = historyItems().filter(item => item.id !== id);
+                h.unshift({ id, name: result.profile.name });
                 localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 10)));
                 renderHistory();
-
-                document.getElementById('userNameDisplay').innerText = infoRes.info.name;
-                const dateStr = new Date().toLocaleString();
-                document.getElementById('calcTimeDisplay').innerHTML = `Lv.${infoRes.info.level} <span class="mx-1 md:mx-2 opacity-30">|</span> ${dateStr}`;
-
-                processFinalData(input, validMatches, analysisRes, infoRes);
-
-            } catch (e) {
-                document.getElementById('errorArea').classList.remove('hidden');
-                document.getElementById('errorMsg').innerText = e.message;
+                renderAnalysis(result);
+                if (result.issue) showError(errorMessage(result.issue, currentLang));
+            } catch (error) {
+                if (isCurrent()) showError(errorMessage(error, currentLang));
             } finally {
-                document.getElementById('loading').classList.add('hidden');
+                if (isCurrent()) el('loading').classList.add('hidden');
             }
         }
 
-        function formatNewMatchData(matchId, matchRaw, myUid, trendData) {
-            const mappedPlayers = [];
-            const isMeWin = trendData ? trendData.won : false;
-            let myTeamId = null;
-
-            matchRaw.mvpRanking.forEach(p => {
-                if (String(p.playerId) === String(myUid)) myTeamId = p.teamId;
-                mappedPlayers.push({
-                    id: p.playerId, name: p.playerName, teamId: p.teamId, isMe: String(p.playerId) === String(myUid),
-                    mvpScore: p.score, 
-                    breakdown: p.breakdown || {},
-                    earnedTags: [], 
-                    kScore: 0, lScore: 0, dmgDealt: 0, Investment: 0, Refunded: 0, roi: 0,
-                    unitCategories: [], elo: "---", gain: null 
-                });
-            });
-
-            if (myTeamId === null) myTeamId = mappedPlayers[0]?.teamId || 0;
-
-            if (matchRaw.economy && matchRaw.economy.players) {
-                matchRaw.economy.players.forEach(ep => {
-                    const mp = mappedPlayers.find(p => p.id === ep.playerId);
-                    if (mp) {
-                        mp.kScore = ep.returnValue || 0;
-                        mp.Investment = ep.investment || 0;
-                        mp.Refunded = ep.refunded || 0;
-                        mp.roi = ep.roi;
-                        mp.lScore = Math.max(0, ep.investment - ep.refunded); 
-                    }
-                });
-            }
-
-            if (matchRaw.damageContribution) {
-                ['teamA', 'teamB'].forEach(t => {
-                    if (matchRaw.damageContribution[t]) {
-                        matchRaw.damageContribution[t].forEach(dp => {
-                            const mp = mappedPlayers.find(p => p.name === dp.playerName); 
-                            if (mp) mp.dmgDealt = dp.damageDealt || 0;
-                        });
-                    }
-                });
-            }
-
-            if (matchRaw.unitComposition && matchRaw.unitComposition.byPlayer) {
-                matchRaw.unitComposition.byPlayer.forEach(up => {
-                    const mp = mappedPlayers.find(p => p.id === up.playerId);
-                    if (mp) mp.unitCategories = up.categories || [];
-                });
-            }
-
-            const maxK = Math.max(...mappedPlayers.map(p => p.kScore), 1);
-            const maxL = Math.max(...mappedPlayers.map(p => p.lScore), 1);
-
-            mappedPlayers.forEach(p => {
-                p.kPct = (p.kScore / maxK) * 100;
-                p.lPct = (p.lScore / maxL) * 100;
-                p.oPct = p.mvpScore; 
-                p.kd = p.kScore / (p.lScore || 1);
-            });
-
-            const ally = mappedPlayers.filter(p => p.teamId === myTeamId).sort((a,b)=>b.mvpScore - a.mvpScore);
-            const enemy = mappedPlayers.filter(p => p.teamId !== myTeamId).sort((a,b)=>b.mvpScore - a.mvpScore);
-
-            const assignTags = (team) => {
-                Object.keys(BREAKDOWN_DEFS).forEach(k => {
-                    const maxVal = Math.max(...team.map(p => p.breakdown[k] || 0));
-                    if (maxVal > 0) {
-                        const threshold = maxVal * 0.9;
-                        team.forEach(p => {
-                            const val = p.breakdown[k] || 0;
-                            if (val >= threshold) {
-                                p.earnedTags.push({ key: k, val: val });
-                            }
-                        });
-                    }
-                });
-                team.forEach(p => p.earnedTags.sort((a,b) => b.val - a.val));
-            };
-            assignTags(ally);
-            assignTags(enemy);
-
-            const myDataObj = ally.find(p => p.isMe);
-            if (myDataObj && trendData) {
-                myDataObj.elo = Math.round(trendData.ratingAfter);
-                myDataObj.gain = (trendData.ratingAfter - trendData.ratingBefore).toFixed(1);
-            }
-
-            return {
-                id: matchId,
-                isWin: isMeWin,
-                ally, enemy,
-                myRank: ally.findIndex(p => p.isMe) + 1 || 5 
-            };
+        function showError(message) {
+            el('errorArea').classList.remove('hidden');
+            el('errorMsg').textContent = message;
         }
 
-        function processFinalData(myUid, matches, analysisRes, infoRes) {
-            let kRankSum=0, oRankSum=0, kdRankSum=0, lossRankSum=0, wins=0;
-            const tagCounts = {};
-
-            CURRENT_MATCH_STATS = matches;
-
-            matches.forEach(m => {
-                if(m.isWin) wins++;
-                const calcR = (list, fn) => { const r = [...list].sort(fn).findIndex(p=>p.isMe) + 1; return r === 0 ? 5 : r; };
-                kRankSum += calcR(m.ally, (a,b)=>b.kScore - a.kScore);
-                oRankSum += calcR(m.ally, (a,b)=>b.mvpScore - a.mvpScore); 
-                kdRankSum += calcR(m.ally, (a,b)=>b.kd - a.kd);
-                lossRankSum += calcR(m.ally, (a,b)=>a.lScore - b.lScore); 
-
-                const myObj = m.ally.find(p => p.isMe);
-                if (myObj) {
-                    myObj.earnedTags.forEach(tag => { tagCounts[tag.key] = (tagCounts[tag.key] || 0) + 1; });
+        function formatMatch(match) {
+            const players = [...match.ally, ...match.enemy];
+            const max = key => Math.max(1, ...players.map(player => player[key] ?? 0));
+            const maxK = max('kScore');
+            const maxL = max('lScore');
+            const maxO = max('objectives');
+            const formatTeam = team => team.map(player => {
+                const tags = [];
+                for (const key of Object.keys(BREAKDOWN_DEFS)) {
+                    const best = Math.max(...team.map(member => member.breakdown[key] ?? 0));
+                    if (best > 0 && player.breakdown[key] >= best * 0.9) tags.push({ key, val: player.breakdown[key] });
                 }
-            });
+                return { ...player, earnedTags: tags, isMe: player.id === match.me.id,
+                    kPct: Math.max(0, (player.kScore ?? 0) / maxK * 100),
+                    lPct: Math.max(0, (player.lScore ?? 0) / maxL * 100),
+                    oPct: Math.max(0, (player.objectives ?? 0) / maxO * 100),
+                    elo: player.newRating == null ? '—' : Math.round(player.newRating),
+                    gain: player.oldRating == null || player.newRating == null ? null :
+                        (player.newRating - player.oldRating).toFixed(1) };
+            }).sort((a, b) => (b.contribution ?? -Infinity) - (a.contribution ?? -Infinity));
+            return { ...match, ally: formatTeam(match.ally), enemy: formatTeam(match.enemy) };
+        }
 
-            const avgRank = matches.reduce((a,b) => a + b.myRank, 0) / matches.length; 
-            const normalizedRank = (avgRank - 1) / 4; 
-            const sCurveValue = (1 - Math.cos(normalizedRank * Math.PI)) / 2; 
-            const maggotIndex = 1 + (sCurveValue * 9); 
+        function addSticker(container, label, classes) {
+            const sticker = document.createElement('span');
+            sticker.className = 'tag-sticker ' + classes;
+            sticker.textContent = label;
+            container.append(sticker);
+        }
 
+        function renderAnalysis({ profile, matches, stats, issue }) {
             const t = DICT[currentLang];
-            const display = document.getElementById('maggotScoreDisplay');
-            display.innerText = maggotIndex.toFixed(1);
-            display.style.color = maggotIndex <= 3.5 ? '#4ade80' : (maggotIndex <= 7 ? '#facc15' : '#f87171');
-            document.getElementById('maggotLabel').innerText = t.levels[maggotIndex <= 2 ? 0 : (maggotIndex <= 4 ? 1 : (maggotIndex <= 6 ? 2 : (maggotIndex <= 8 ? 3 : 4)))];
-            document.getElementById('meterIndicator').style.left = `${((maggotIndex-1)/9)*100}%`;
+            const score = stats.maggotIndex;
+            const rankText = rank => rank == null ? '—' : '#' + rank.toFixed(1);
+            const numberText = value => value == null ? '—' : value.toFixed(1);
+            CURRENT_MATCH_STATS = matches.map(formatMatch);
+            el('userNameDisplay').textContent = profile.name;
+            el('calcTimeDisplay').textContent = profile.level == null ? 'ID ' + profile.id : 'Lv.' + profile.level;
+            el('maggotScoreDisplay').textContent = numberText(score);
+            el('maggotScoreDisplay').style.color = score == null ? '' : score <= 3.5 ? '#4ade80' : score <= 7 ? '#facc15' : '#f87171';
+            el('maggotLabel').textContent = score == null ? (issue ? text().incomplete : t.err_insufficient)
+                : t.levels[Math.max(0, Math.ceil(score / 2) - 1)];
+            el('meterIndicator').classList.toggle('hidden', score == null);
+            if (score != null) el('meterIndicator').style.left = ((score - 1) / 9 * 100) + '%';
+            el('lbl_history_title').textContent = `${text().samples} ${matches.length}/${MATCH_GOAL}`;
+            el('ref_avgKDR').textContent = rankText(stats.avgKDRank);
+            el('ref_avgKR').textContent = rankText(stats.avgKillRank);
+            el('ref_avgDR').textContent = rankText(stats.avgLossRank);
+            el('ref_avgOR').textContent = rankText(stats.avgRank);
+            const known = matches.filter(match => match.result !== 'unknown');
+            el('ref_WR').textContent = known.length ? Math.round(known.filter(match => match.result === 'win').length / known.length * 100) + '%' : '—';
 
-            document.getElementById('ref_avgKDR').innerText = `#${(kdRankSum/12).toFixed(1)}`;
-            document.getElementById('ref_avgKR').innerText = `#${(kRankSum/12).toFixed(1)}`;
-            document.getElementById('ref_avgDR').innerText = `#${(lossRankSum/12).toFixed(1)}`;
-            document.getElementById('ref_avgOR').innerText = `#${(oRankSum/12).toFixed(1)}`;
-            document.getElementById('ref_WR').innerText = Math.round((wins / matches.length) * 100) + '%';
-
-            const rightContainer = document.getElementById('rightStickerContainer');
-            
-            // 状态趋势分析
-            const recent3 = matches.slice(0, 3);
-            const older9 = matches.slice(3, 12);
-            const recentAvg = recent3.reduce((s, m) => s + m.myRank, 0) / (recent3.length || 1);
-            const olderAvg = older9.reduce((s, m) => s + m.myRank, 0) / (older9.length || 1);
-            
-            let trendKey = 'trend_flat';
-            if (recentAvg < olderAvg - 0.4) trendKey = 'trend_up';
-            else if (recentAvg > olderAvg + 0.4) trendKey = 'trend_down';
-            
-            const trendEl = document.createElement('div');
-            trendEl.className = "tag-sticker bg-slate-700 border border-slate-500 text-slate-300";
-            trendEl.innerText = t[trendKey];
-            rightContainer.appendChild(trendEl);
-
-            if (infoRes && infoRes.info && infoRes.info.rating !== undefined) {
-                const eloValue = Math.round(infoRes.info.rating);
-                const el = document.createElement('div');
-                el.className = "tag-sticker bg-fuchsia-600/20 border-fuchsia-500/50 text-fuchsia-300 flex items-center gap-1.5 font-mono font-bold";
-                el.innerHTML = `<span class="text-lg">🏆</span><span>ELO ${eloValue}</span>`;
-                rightContainer.appendChild(el);
+            const stickers = el('rightStickerContainer');
+            stickers.replaceChildren();
+            if (profile.rating != null) addSticker(stickers, '🏆 ELO ' + Math.round(profile.rating), 'text-fuchsia-300 bg-fuchsia-600/20');
+            if (matches.length === MATCH_GOAL) {
+                const avg = list => list.reduce((sum, match) => sum + match.rank, 0) / list.length;
+                const change = avg(matches.slice(0, 3)) - avg(matches.slice(3));
+                addSticker(stickers, change < -0.4 ? t.trend_up : change > 0.4 ? t.trend_down : t.trend_flat, 'bg-slate-700');
+            }
+            const awards = new Map();
+            for (const match of CURRENT_MATCH_STATS) {
+                for (const { key } of match.ally.find(player => player.isMe).earnedTags) {
+                    awards.set(key, (awards.get(key) ?? 0) + 1);
+                }
+            }
+            for (const [key] of [...awards].sort((a, b) => b[1] - a[1]).slice(0, 2)) {
+                const { icon, color } = BREAKDOWN_DEFS[key];
+                addSticker(stickers, icon + ' ' + t.tags[key], COLOR_STYLES[color]);
             }
 
-            Object.entries(tagCounts).sort((a,b) => b[1] - a[1]).slice(0, 2).forEach(x => {
-                const def = BREAKDOWN_DEFS[x[0]];
-                if(!def) return;
-                const styleClass = COLOR_STYLES[def.color] || 'bg-slate-800 border-slate-500 text-slate-300';
-                const el = document.createElement('div');
-                el.className = `tag-sticker ${styleClass} flex items-center gap-2`; 
-                el.innerHTML = `<span class="text-lg">${def.icon}</span><span>${t.tags[x[0]] || x[0]}</span>`;
-                rightContainer.appendChild(el);
-            });
-
-            const leftContainer = document.getElementById('unitStickerContainer');
-            if (analysisRes.highlightUnits && analysisRes.highlightUnits.length > 0) {
-                let availableUnits = [...analysisRes.highlightUnits];
-
-                const renderUnitSticker = (unit, icon, colorClass) => {
-                    if(!unit) return;
-                    const el = document.createElement('div');
-                    el.className = `tag-sticker tag-sticker-left ${colorClass} flex items-center gap-2`;
-                    el.innerHTML = `<span class="text-lg">${icon}</span><span>${unit.unitName}</span>`;
-                    leftContainer.appendChild(el);
-                };
-
-                let topDmg = availableUnits.sort((a,b) => b.totalDamage - a.totalDamage)[0];
-                renderUnitSticker(topDmg, '⚡', 'bg-orange-600/20 border-orange-500/50 text-orange-300');
-                
-                if(topDmg) availableUnits = availableUnits.filter(u => u.unitId !== topDmg.unitId);
-                let topSpawn = availableUnits.sort((a,b) => b.spawnCount - a.spawnCount)[0];
-                renderUnitSticker(topSpawn, '🛒', 'bg-blue-600/20 border-blue-500/50 text-blue-300');
-
-                if(topSpawn) availableUnits = availableUnits.filter(u => u.unitId !== topSpawn.unitId);
-                let topRoi = availableUnits.sort((a,b) => b.avgRoi - a.avgRoi)[0];
-                renderUnitSticker(topRoi, '📈', 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300');
+            const highlights = new Map();
+            for (const match of matches) {
+                for (const unit of match.me.highlights) {
+                    const total = highlights.get(unit.unitId) ?? { ...unit, spawnCount: 0, totalDamage: 0 };
+                    total.spawnCount += unit.spawnCount;
+                    total.totalDamage += unit.totalDamage;
+                    highlights.set(unit.unitId, total);
+                }
             }
+            const units = [...highlights.values()];
+            const highlightsPanel = el('unitStickerContainer');
+            highlightsPanel.replaceChildren();
+            const topDamage = [...units].sort((a, b) => b.totalDamage - a.totalDamage)[0];
+            const topSpawn = [...units].sort((a, b) => b.spawnCount - a.spawnCount)[0];
+            if (topDamage?.totalDamage) addSticker(highlightsPanel,
+                '⚡ ' + topDamage.unitName + ' · ' + Math.round(topDamage.totalDamage).toLocaleString(), 'tag-sticker-left text-orange-300');
+            if (topSpawn) addSticker(highlightsPanel, '🛒 ' + topSpawn.unitName + ' ×' + topSpawn.spawnCount, 'tag-sticker-left text-blue-300');
 
-            document.getElementById('resultPanel').classList.remove('hidden');
-
-            document.getElementById('matchesContainer').innerHTML = matches.map(m => {
-                let resultBadgeColor = m.isWin ? 'bg-cyan-600/20 text-cyan-400' : 'bg-red-600/20 text-red-400';
-                let resultText = m.isWin ? t.res_vic : t.res_def;
-
-                return `
-                <div class="glass-panel rounded-[2rem] md:rounded-[3rem] overflow-hidden border-white/10 shadow-2xl">
-                    <div class="bg-white/5 px-4 py-3 md:px-8 md:py-4 flex flex-col md:flex-row justify-between items-start md:items-center text-[10px] md:text-xs font-bold font-mono text-slate-400 gap-2 md:gap-0">
-                        <div class="flex flex-wrap items-center gap-2 md:gap-4 leading-relaxed">
-                            <span class="whitespace-nowrap">ID: ${m.id}</span>
-                        </div>
-                        <span class="px-3 py-1 md:px-4 md:py-1 ${resultBadgeColor} rounded-lg font-black uppercase tracking-widest flex items-center gap-2 self-end md:self-auto">
-                            <span>Rank #${m.myRank}</span><span class="opacity-50">/</span><span>${resultText}</span>
-                        </span>
-                    </div>
+            const labels = { win: t.res_vic, loss: t.res_def, draw: t.res_draw, unknown: text().unknown };
+            const colors = { win: 'bg-cyan-600/20 text-cyan-400', loss: 'bg-red-600/20 text-red-400',
+                draw: 'bg-yellow-600/20 text-yellow-300', unknown: 'bg-slate-700 text-slate-300' };
+            el('matchesContainer').innerHTML = CURRENT_MATCH_STATS.map(match => `
+                <article class="glass-panel rounded-[2rem] overflow-hidden border-white/10 shadow-xl">
+                    <header class="bg-white/5 px-4 py-3 md:px-8 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                        <span>ID: ${match.id}</span>
+                        <span class="${colors[match.result]} rounded-lg px-3 py-1 font-bold">#${match.rank} / ${labels[match.result]}</span>
+                    </header>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/10">
-                        <div class="bg-[#0f172a] p-2 md:p-4">${renderTeam(m.ally, t, m.id)}</div>
-                        <div class="bg-[#0f172a] p-2 md:p-4">${renderTeam(m.enemy, t, m.id)}</div>
+                        <div class="bg-[#0f172a] p-2 md:p-4">${renderTeam(match.ally, t, match.id)}</div>
+                        <div class="bg-[#0f172a] p-2 md:p-4">${renderTeam(match.enemy, t, match.id)}</div>
                     </div>
-                </div>
-            `}).join('');
+                </article>`).join('');
+            el('resultPanel').classList.remove('hidden');
         }
 
         function renderTeam(players, t, matchId) {
             return players.map(p => {
-                const hoverDetail = `${t.kill}: ${Math.round(p.kScore)} | ${t.loss}: ${Math.round(p.lScore)} | MVP: ${p.mvpScore.toFixed(1)}`;
+                const hoverDetail = `${t.kill}: ${(p.kScore ?? '—')} | ${t.loss}: ${(p.lScore ?? '—')} | ${text().objectives}: ${p.objectives ?? "—"}`;
                 
                 let tagsHtml = '';
                 if (p.earnedTags.length > 0) {
@@ -766,7 +616,7 @@
                         p.earnedTags.slice(0, 3).map(tag => {
                             const def = BREAKDOWN_DEFS[tag.key];
                             const label = t.tags[tag.key] || tag.key;
-                            return `<div class="medal-badge group border-dashed border-white/20 bg-black/30" title="${label} 评分: ${tag.val.toFixed(1)}/100">
+                            return `<div class="medal-badge group border-dashed border-white/20 bg-black/30" title="${label} · ${tag.val.toLocaleString()}">
                                 <span class="text-[10px] filter drop-shadow-md select-none leading-none opacity-90">${def.icon}</span>
                                 <span class="text-[10px] font-bold ${def.color} opacity-80 leading-none whitespace-nowrap">${label}</span>
                             </div>`;
@@ -780,10 +630,10 @@
                        <div class="text-[9px] font-bold text-slate-600">ELO ---</div>`;
 
                 return `
-                <div class="teammate-row flex items-center p-2 md:p-3 rounded-xl md:rounded-2xl ${p.isMe?'is-me':''}" title="${hoverDetail}" onclick="openPlayerDetail('${matchId}', '${p.id}')">
+                <button type="button" class="teammate-row text-left w-full flex items-center p-2 md:p-3 rounded-xl md:rounded-2xl ${p.isMe?'is-me':''}" title="${hoverDetail}" onclick="openPlayerDetail('${matchId}', '${p.id}')">
                     <div class="flex-1 min-w-0 pr-2 md:pr-4 flex flex-col justify-center relative">
                         <div class="flex justify-between items-start w-full">
-                            <div class="text-xs md:text-sm font-black text-slate-100 truncate mb-0.5 mr-1">${p.name || 'Unknown'}</div>
+                            <div class="text-xs md:text-sm font-black text-slate-100 truncate mb-0.5 mr-1">${escapeHtml(p.name)}</div>
                             <div class="text-right font-mono flex-shrink-0 flex flex-col items-end leading-none">
                                 ${eloHtml}
                             </div>
@@ -796,7 +646,7 @@
                         <div class="flex items-center gap-1"><div class="bar-container"><div class="bar-loss" style="width:${p.lPct}%"></div></div></div>
                         <div class="flex items-center gap-1"><div class="bar-container"><div class="bar-obj" style="width:${p.oPct}%"></div></div></div>
                     </div>
-                </div>
+                </button>
             `}).join('');
         }
 
@@ -820,19 +670,20 @@
                 document.getElementById('pd_elo').className = "text-slate-500 font-mono";
             }
 
-            document.getElementById('pd_kill').innerText = Math.round(player.kScore).toLocaleString();
-            document.getElementById('pd_loss').innerText = Math.round(player.lScore).toLocaleString();
-            document.getElementById('pd_obj').innerText = player.mvpScore.toFixed(1);
-            document.getElementById('pd_kd').innerText = player.kd.toFixed(2);
+            document.getElementById('pd_kill').innerText = player.kScore?.toLocaleString() ?? '—';
+            document.getElementById('pd_loss').innerText = player.lScore?.toLocaleString() ?? '—';
+            document.getElementById('pd_obj').innerText = player.objectives?.toLocaleString() ?? '—';
+            document.getElementById('pd_kd').innerText = player.kd?.toFixed(2) ?? '—';
 
-            document.getElementById('pd_dmg_dealt').innerText = Math.round(player.dmgDealt).toLocaleString();
-            document.getElementById('pd_units').innerText = Math.round(player.Investment).toLocaleString();
-            document.getElementById('pd_refund').innerText = Math.round(player.Refunded).toLocaleString();
-            document.getElementById('pd_roi').innerText = player.roi !== undefined ? player.roi.toFixed(2) : 'N/A';
+            document.getElementById('pd_dmg_dealt').innerText = Math.round(player.damage).toLocaleString();
+            document.getElementById('pd_units').innerText = Math.round(player.investment).toLocaleString();
+            document.getElementById('pd_refund').innerText = Math.round(player.refunded).toLocaleString();
+            document.getElementById('pd_roi').innerText = player.roi?.toFixed(2) ?? '—';
 
+            el('pd_supply').textContent = player.supply.toLocaleString();
             let catsHtml = '';
             if (player.unitCategories && player.unitCategories.length > 0) {
-                let sortedCats = [...player.unitCategories].sort((a,b) => b.totalCost - a.totalCost);
+                let sortedCats = [...player.unitCategories].sort((a,b) => b.count - a.count);
                 catsHtml = sortedCats.map(c => {
                     const icon = CAT_ICONS[c.categoryKey] || '❓';
                     const name = CAT_NAMES[currentLang]?.[c.categoryKey] || c.categoryKey.toUpperCase();
@@ -844,7 +695,6 @@
                         </div>
                         <div class="flex-1 flex justify-around text-xs text-slate-400 font-mono">
                             <div class="flex flex-col items-center"><span class="text-[10px] text-slate-500">QTY</span><span class="text-white">${c.count}</span></div>
-                            <div class="flex flex-col items-center"><span class="text-[10px] text-slate-500">COST</span><span class="text-blue-400">${Math.round(c.totalCost).toLocaleString()}</span></div>
                             <div class="flex flex-col items-center"><span class="text-[10px] text-slate-500">DMG</span><span class="text-orange-400">${Math.round(c.totalDamage).toLocaleString()}</span></div>
                         </div>
                     </div>`;
@@ -859,54 +709,67 @@
 
         function closePlayerDetailModal() { document.getElementById('playerDetailModal').classList.add('hidden'); }
         function openSearchModal() { document.getElementById('idSearchModal').classList.remove('hidden'); }
-        function closeSearchModal() { document.getElementById('idSearchModal').classList.add('hidden'); }
+        function closeSearchModal() { modalLookup++; document.getElementById('idSearchModal').classList.add('hidden'); }
         function openMatchSearchModal() { document.getElementById('matchSearchModal').classList.remove('hidden'); }
-        function closeMatchSearchModal() { document.getElementById('matchSearchModal').classList.add('hidden'); }
+        function closeMatchSearchModal() { modalLookup++; document.getElementById('matchSearchModal').classList.add('hidden'); }
+
+        function playerButton(player, close, showLevel = false) {
+            const button = document.createElement('button');
+            button.className = 'w-full text-left p-3 rounded-xl bg-slate-800/50 hover:bg-cyan-900/50 text-sm break-all';
+            const name = document.createElement('strong');
+            name.className = 'block text-white';
+            name.textContent = player.name;
+            const info = document.createElement('span');
+            info.className = 'text-xs text-slate-400 font-mono';
+            info.textContent = 'ID: ' + player.id + (showLevel && Number.isFinite(player.level) ? ' · Lv.' + player.level : '');
+            button.append(name, info);
+            button.onclick = () => { el('steamInput').value = player.id; close(); handleCheck(); };
+            return button;
+        }
+
+        function showCandidates(players) {
+            el('modalStatusMsg').textContent = players.length ? text().choose : text().empty;
+            const list = el('modalResultList');
+            list.replaceChildren(...players.map(player => playerButton(player, closeSearchModal, true)));
+            list.classList.remove('hidden');
+        }
 
         async function doNameSearch() {
-            const name = document.getElementById('modalSearchInput').value.trim();
-            if (!name) return;
-            const status = document.getElementById('modalStatusMsg');
-            const list = document.getElementById('modalResultList');
-            status.innerText = "Searching...";
-            list.innerHTML = ''; list.classList.remove('hidden');
-            
+            const query = el('modalSearchInput').value.trim();
+            if (!query) return;
+            const token = ++modalLookup;
+            el('modalStatusMsg').textContent = text().progress;
+            el('modalResultList').replaceChildren();
             try {
-                const res = await fetchWithCache(API.SEARCH(name), 'DEFAULT');
-                if (!res.players || res.players.length === 0) { status.innerText = "No players found."; return; }
-                status.innerText = `Found ${res.players.length} players.`;
-                
-                res.players.forEach(p => {
-                    const btn = document.createElement('button');
-                    btn.className = "w-full text-left p-3 rounded-lg bg-slate-800/50 border border-slate-700 transition hover:bg-orange-900/30";
-                    btn.innerHTML = `<div class="font-bold text-white">${p.name}</div><div class="text-xs text-slate-400 font-mono">ID: ${p.id}</div>`;
-                    btn.onclick = () => { document.getElementById('steamInput').value = p.id; closeSearchModal(); handleCheck(); };
-                    list.appendChild(btn);
-                });
-            } catch(e) { status.innerText = "Error: " + e.message; }
+                const players = await client.search(query);
+                if (token === modalLookup) showCandidates(players);
+            } catch (error) {
+                if (token === modalLookup) el('modalStatusMsg').textContent = errorMessage(error, currentLang);
+            }
         }
 
         async function doMatchSearch() {
-            const mid = document.getElementById('matchIdInput').value.trim();
-            if(!mid) return;
-            const status = document.getElementById('matchModalStatus');
-            const area = document.getElementById('matchModalResultArea');
-            status.innerText = "Loading Match..."; area.classList.add('hidden');
-
+            const id = el('matchIdInput').value.trim();
+            if (!id) return;
+            const token = ++modalLookup;
+            const status = el('matchModalStatus');
+            const area = el('matchModalResultArea');
+            status.textContent = text().progress;
+            area.classList.add('hidden');
             try {
-                const data = await fetchWithCache(API.MATCH(mid), 'MATCH');
-                if (!data.mvpRanking) throw new Error("Invalid match data");
-                
-                const t0 = data.mvpRanking.filter(p => p.teamId === 0);
-                const t1 = data.mvpRanking.filter(p => p.teamId === 1);
-
-                const renderC = (p) => `<div onclick="document.getElementById('steamInput').value='${p.playerId}'; closeMatchSearchModal(); handleCheck();" class="p-3 bg-slate-800/50 hover:bg-cyan-900/30 border border-slate-700 rounded-xl cursor-pointer"><div class="font-bold text-white text-sm">${p.playerName}</div><div class="text-[10px] text-slate-400 font-mono">ID: ${p.playerId}</div></div>`;
-
-                document.getElementById('matchModalTeam0').innerHTML = t0.map(renderC).join('');
-                document.getElementById('matchModalTeam1').innerHTML = t1.map(renderC).join('');
-                status.innerText = ""; area.classList.remove('hidden');
-            } catch (e) { status.innerText = "Error fetching match"; }
+                const report = await client.report(id);
+                if (token !== modalLookup) return;
+                el('matchModalTeam0').replaceChildren(...report.team0.map(p => playerButton(p, closeMatchSearchModal)));
+                el('matchModalTeam1').replaceChildren(...report.team1.map(p => playerButton(p, closeMatchSearchModal)));
+                status.textContent = report.team0.length || report.team1.length ? '' : text().empty;
+                area.classList.remove('hidden');
+            } catch (error) {
+                if (token === modalLookup) status.textContent = errorMessage(error, currentLang);
+            }
         }
+
+        Object.assign(window, { setLang, handleCheck, openSearchModal, closeSearchModal, doNameSearch,
+            openMatchSearchModal, closeMatchSearchModal, doMatchSearch, openPlayerDetail, closePlayerDetailModal });
     </script>
 </body>
 </html>

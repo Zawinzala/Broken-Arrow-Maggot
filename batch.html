@@ -119,7 +119,14 @@
         </button>
     </div>
 
-    <script>
+    <script src="api-config.js"></script>
+    <script type="module">
+        import { client, MATCH_GOAL } from './maggot.mjs';
+        import { escapeHtml, errorMessage, messages } from './messages.mjs';
+
+        const jobs = new WeakMap();
+        const text = () => messages[currentLang] ?? messages.en;
+        const scoreVersion = 1;
         // ================= Multi-Language System =================
         const translations = {
             zh: {
@@ -222,9 +229,11 @@
 
         let currentLang = 'zh';
 
-        function setLanguage(lang) {
-            currentLang = lang;
-            localStorage.setItem('ba_lang', lang);
+        function setLanguage(lang, persist = true) {
+            currentLang = Object.hasOwn(translations, lang) ? lang : 'zh';
+            lang = currentLang;
+            document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+            if (persist) localStorage.setItem('ba_lang', lang);
             
             // Toggle Buttons
             ['en', 'zh', 'ru'].forEach(l => {
@@ -278,6 +287,7 @@
                     name: input ? input.value : '',
                     hasResult: hasResult,
                     steamId: steamId,
+                    playerId: cardDiv.dataset.playerId,
                     level: playerLevel,
                     stats: stats
                 });
@@ -289,12 +299,18 @@
 
         function loadState() {
             const savedLang = localStorage.getItem('ba_lang');
-            if (savedLang) setLanguage(savedLang);
+            setLanguage(savedLang || currentLang, false);
 
-            const savedCards = JSON.parse(localStorage.getItem('ba_batch_state') || '[]');
+            let savedCards = [];
+            try {
+                const value = JSON.parse(localStorage.getItem('ba_batch_state') || '[]');
+                if (Array.isArray(value)) savedCards = value;
+            } catch {
+                // A damaged entry does not prevent the batch page from loading.
+            }
             const savedCounter = localStorage.getItem('ba_batch_counter');
             
-            if (savedCounter) cardCounter = parseInt(savedCounter);
+            if (/^\d+$/.test(savedCounter)) cardCounter = Number(savedCounter);
 
             if (savedCards.length > 0) {
                 savedCards.forEach(cardData => {
@@ -306,13 +322,16 @@
         }
 
         function restoreCard(data) {
-            const html = createCardHTML(data.id, data.name);
-            document.getElementById('resultsGrid').insertAdjacentHTML('beforeend', html);
-            
-            if (data.hasResult && data.stats) {
-                renderResultCard(data.id, data.stats, data.steamId, data.level, false); // false = don't save (already loading)
-            } else if (data.name) {
-                // Just restore name
+            if (!data || !/^card-\d+$/.test(data.id)) return;
+            cardCounter = Math.max(cardCounter, Number(data.id.slice(5)));
+            document.getElementById('resultsGrid').insertAdjacentHTML('beforeend', createCardHTML(data.id, data.name));
+            const card = document.getElementById(data.id);
+            if (data.playerId && /^\d+$/.test(data.playerId)) card.dataset.playerId = data.playerId;
+            if (data.steamId && /^\d{17}$/.test(data.steamId)) card.dataset.steamId = data.steamId;
+            if (data.stats?.scoreVersion === scoreVersion && card.dataset.playerId) {
+                renderResultCard(data.id, data.stats, card.dataset.playerId, data.level, false);
+            } else if (card.dataset.steamId) {
+                document.getElementById('content-' + data.id).textContent = text().legacy;
             }
         }
 
@@ -324,30 +343,21 @@
             }
         }
 
-        function refreshAllCards() {
-            const grid = document.getElementById('resultsGrid');
-            Array.from(grid.children).forEach(cardDiv => {
-                const cardId = cardDiv.id;
-                const steamId = cardDiv.dataset.steamId;
-                if (steamId) {
-                    refreshCard(cardId);
-                } else {
-                    const inputVal = document.getElementById(`input-${cardId}`).value;
-                    if (inputVal) searchPlayer(cardId);
+        async function refreshAllCards() {
+            const cards = [...document.getElementById('resultsGrid').children];
+            async function run() {
+                while (cards.length) {
+                    const card = cards.shift();
+                    if (card.isConnected) await refreshCard(card.id);
                 }
-            });
+            }
+            await Promise.all([run(), run(), run()]);
         }
 
         function refreshCard(cardId) {
-            const cardDiv = document.getElementById(cardId);
-            const steamId = cardDiv.dataset.steamId;
-            const inputVal = document.getElementById(`input-${cardId}`).value;
-            const level = cardDiv.dataset.playerLevel;
-            
-            if (!steamId) return;
-            
-            // Re-trigger calculation
-            calculateMaggot(cardId, steamId, inputVal, level);
+            const card = document.getElementById(cardId);
+            const id = card?.dataset.playerId || card?.dataset.steamId;
+            return searchPlayer(cardId, id);
         }
 
         // ================= Settings =================
@@ -455,7 +465,7 @@
                 <div id="${cardId}" data-has-result="false" class="glass-panel p-4 rounded-lg card-enter relative min-h-[220px] flex flex-col shadow-xl">
                     <button onclick="removeCard('${cardId}')" class="absolute top-2 right-2 text-slate-600 hover:text-red-400">×</button>
                     <div class="flex gap-2 mb-4 pr-6">
-                        <input type="text" id="input-${cardId}" value="${initialName}" placeholder="${t.card_placeholder}" 
+                        <input type="text" id="input-${cardId}" value="${escapeHtml(initialName)}" placeholder="${t.card_placeholder}"
                             class="player-input flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white focus:border-cyan-500 outline-none"
                             onkeypress="if(event.key === 'Enter') searchPlayer('${cardId}')" onchange="saveState()">
                         <button onclick="searchPlayer('${cardId}')" class="search-btn bg-cyan-700 hover:bg-cyan-600 text-white px-2 rounded text-xs">${t.card_btn_search}</button>
@@ -475,189 +485,95 @@
             if (initialName) searchPlayer(cardId);
         }
 
-        async function searchPlayer(cardId) {
-            const inputVal = document.getElementById(`input-${cardId}`).value.trim();
-            const contentDiv = document.getElementById(`content-${cardId}`);
-            const t = translations[currentLang];
-            
-            document.getElementById(`input-${cardId}`).setAttribute('value', inputVal);
+        async function searchPlayer(cardId, savedId) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+            const input = document.getElementById('input-' + cardId);
+            const query = savedId || input.value.trim();
+            if (!query) return;
+            if (!savedId && query !== card.dataset.playerName && card.dataset.hasResult === 'true') {
+                delete card.dataset.hasResult;
+                delete card.dataset.playerId;
+                delete card.dataset.steamId;
+                delete card.dataset.stats;
+            }
             saveState();
-
-            if (!inputVal) return;
-
-            contentDiv.innerHTML = `<div class="animate-spin rounded-full h-5 w-5 border-b-2 border-cyan-500"></div>`;
-
-            try {
-                // Limit = 20
-                const res = await fetch(`https://batrace.aoeiaol.top/api/v1/search/players?q=${encodeURIComponent(inputVal)}&limit=20`);
-                const data = await res.json();
-                const results = data.results || [];
-
-                if (results.length === 0) {
-                    contentDiv.innerHTML = `<span class="text-red-400 text-xs">${t.card_not_found}</span>`;
-                    return;
-                }
-
-                const exactMatch = results.find(p => p.name.toLowerCase() === inputVal.toLowerCase());
-                
-                // 只有一个结果 或 精确匹配且干扰少
-                if (results.length === 1 || (exactMatch && results.length < 3)) {
-                    const target = exactMatch || results[0];
-                    calculateMaggot(cardId, target.steam_id, target.name, target.level);
-                } else {
-                    renderSelectionList(cardId, results);
-                }
-            } catch (e) { contentDiv.innerHTML = `<span class="text-red-400 text-xs">${t.card_api_error}</span>`; }
-        }
-
-        function renderSelectionList(cardId, players) {
-            const contentDiv = document.getElementById(`content-${cardId}`);
-            let html = `<div class="w-full flex flex-col gap-1 overflow-y-auto max-h-[150px]">`;
-            players.forEach(p => {
-                html += `
-                    <button onclick="calculateMaggot('${cardId}', '${p.steam_id}', '${escapeHtml(p.name)}', ${p.level})" 
-                        class="text-left px-2 py-1.5 bg-slate-800 hover:bg-cyan-900/50 rounded border border-slate-700 text-xs flex justify-between items-center group">
-                        <span class="truncate max-w-[100px] text-slate-300 group-hover:text-white">${escapeHtml(p.name)}</span>
-                        <span class="text-[10px] text-yellow-500 border border-yellow-800/50 px-1 rounded">Lv.${p.level}</span>
-                    </button>
-                `;
-            });
-            html += `</div>`;
-            contentDiv.innerHTML = html;
-        }
-
-        async function calculateMaggot(cardId, steamId, playerName, playerLevel) {
-            const contentDiv = document.getElementById(`content-${cardId}`);
-            document.getElementById(`input-${cardId}`).value = playerName;
-            const t = translations[currentLang];
-            
-            contentDiv.innerHTML = `
-                <div class="flex flex-col items-center">
-                    <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-cyan-500 mb-2"></div>
-                    <span class="text-xs text-slate-400">${t.card_analyzing}</span>
-                </div>
-            `;
-
-            try {
-                const res = await fetch(`https://batrace.aoeiaol.top/api/v1/matches_steam64?steam64=${steamId}`);
-                const rawText = await res.text();
-                const allObjects = parseJSON(rawText);
-                const matches = allObjects.filter(obj => obj.type === 'match');
-
-                if (matches.length < 5) {
-                    contentDiv.innerHTML = `<span class="text-yellow-500 text-xs">${t.card_insufficient} (${matches.length})</span>`;
-                    return;
-                }
-
-                matches.sort((a, b) => (b.data?.EndTime || 0) - (a.data?.EndTime || 0));
-                const stats = processMatches(matches);
-
-                if (stats.validMatches < 5) {
-                    contentDiv.innerHTML = `<span class="text-yellow-500 text-xs">${t.card_valid_low}</span>`;
-                    return;
-                }
-
-                renderResultCard(cardId, stats, steamId, playerLevel, true); // true = save state
-
-            } catch (e) {
-                console.error(e);
-                contentDiv.innerHTML = `<span class="text-red-400 text-xs">${t.card_api_error}</span>`;
+            const content = document.getElementById('content-' + cardId);
+            const status = document.createElement('div');
+            status.className = 'text-xs text-slate-400 mb-2';
+            status.setAttribute('role', 'status');
+            const token = Symbol();
+            jobs.set(card, token);
+            const isCurrent = () => card.isConnected && jobs.get(card) === token;
+            if (card.dataset.hasResult === 'true') {
+                content.querySelector('[role="status"]')?.remove();
+                content.prepend(status);
+            } else {
+                content.replaceChildren(status);
             }
-        }
+            status.textContent = text().progress;
 
-        function parseJSON(content) {
-            const objects = [];
-            let idx = content.indexOf('[');
-            if (idx === -1) { try { return [JSON.parse(content)]; } catch(e) { return []; } }
-            idx += 1;
-            let depth = 0;
-            let objStart = -1;
-            while (idx < content.length) {
-                if (content[idx] === '{') {
-                    if (depth === 0) objStart = idx;
-                    depth++;
-                } else if (content[idx] === '}') {
-                    depth--;
-                    if (depth === 0) {
-                        try { objects.push(JSON.parse(content.substring(objStart, idx + 1))); } catch (e) {}
+            try {
+                const players = await client.resolve(query);
+                if (!isCurrent()) return;
+                if (!players.length) {
+                    status.textContent = text().empty;
+                    return;
+                }
+                if (players.length > 1) {
+                    status.textContent = text().choose;
+                    const list = document.createElement('div');
+                    list.className = 'w-full flex flex-col gap-1 max-h-40 overflow-y-auto';
+                    for (const player of players) {
+                        const choice = document.createElement('button');
+                        choice.className = 'text-left p-2 bg-slate-800 hover:bg-cyan-900/50 rounded text-xs';
+                        choice.textContent = player.name + ' · ID ' + player.id;
+                        choice.onclick = () => searchPlayer(cardId, String(player.id));
+                        list.append(choice);
                     }
+                    content.querySelector('[data-candidates]')?.remove();
+                    list.dataset.candidates = '';
+                    status.after(list);
+                    return;
                 }
-                idx++;
+                const id = String(players[0].id);
+                const { profile, stats, issue } = await client.analyze(id, { isCurrent, onProgress: ({ valid }) => {
+                    if (isCurrent()) status.textContent = text().samples + ' ' + valid + '/' + MATCH_GOAL;
+                } });
+                if (!isCurrent()) return;
+                if (issue && card.dataset.playerId === id && card.dataset.hasResult === 'true' &&
+                    JSON.parse(card.dataset.stats)?.maggotIndex != null) {
+                    status.textContent = errorMessage(issue, currentLang);
+                    return;
+                }
+                input.value = profile.name;
+                delete card.dataset.steamId;
+                renderResultCard(cardId, { ...stats, scoreVersion }, id, profile.level);
+                if (issue) {
+                    status.textContent = errorMessage(issue, currentLang);
+                    content.prepend(status);
+                }
+            } catch (error) {
+                if (isCurrent()) status.textContent = errorMessage(error, currentLang);
             }
-            return objects;
         }
 
-        function processMatches(matches) {
-            let validMatches = 0, totalRank = 0, killRankSum = 0, capRankSum = 0;
-            const history = [];
-            
-            const idFrequency = {};
-            matches.slice(0, 20).forEach(m => {
-                if (m.data?.Data) Object.keys(m.data.Data).forEach(id => {
-                    idFrequency[id] = (idFrequency[id] || 0) + 1;
-                });
-            });
-            let playerId = Object.keys(idFrequency).reduce((a, b) => idFrequency[a] > idFrequency[b] ? a : b);
-
-            for (const m of matches) {
-                if (validMatches >= 12) break;
-                if (!m.data?.Data || !m.data.Data[playerId]) continue;
-
-                const data = m.data.Data;
-                const me = data[playerId];
-                const teammates = Object.values(data).filter(p => p.TeamId === me.TeamId);
-
-                if (teammates.length < 5) continue;
-
-                const processed = teammates.map(p => {
-                    const d = p.DestructionScore || 0;
-                    const l = p.LossesScore || 0;
-                    const obj = p.ObjectivesCaptured || 0;
-                    const kill = (d - l) / 1000;
-                    return { id: p.Id, score: kill + obj, killScore: kill, capScore: obj, isMe: p.Id == playerId };
-                });
-                
-                if (processed.every(p => p.score === 0)) continue;
-
-                processed.sort((a, b) => b.score - a.score);
-                const myRank = processed.findIndex(p => p.isMe) + 1;
-                
-                const killSorted = [...processed].sort((a, b) => b.killScore - a.killScore);
-                const myKillRank = killSorted.findIndex(p => p.isMe) + 1;
-                const capSorted = [...processed].sort((a, b) => b.capScore - a.capScore);
-                const myCapRank = capSorted.findIndex(p => p.isMe) + 1;
-
-                totalRank += myRank;
-                killRankSum += myKillRank;
-                capRankSum += myCapRank;
-                history.push(myRank);
-                validMatches++;
-            }
-
-            const avgRank = validMatches > 0 ? totalRank / validMatches : 0;
-            const normalized = (avgRank - 1) / 4;
-            const clamped = Math.max(0, Math.min(1, normalized));
-            const sCurve = (1 - Math.cos(clamped * Math.PI)) / 2;
-            const maggotIndex = 1 + sCurve * 9;
-
-            return { maggotIndex, avgRank, avgKillRank: validMatches ? killRankSum/validMatches : 0, avgCapRank: validMatches ? capRankSum/validMatches : 0, validMatches, history };
-        }
-
-        function renderResultCard(cardId, stats, steamId, level, shouldSave = true) {
+        function renderResultCard(cardId, stats, playerId, level, shouldSave = true) {
             const contentDiv = document.getElementById(`content-${cardId}`);
             const cardDiv = document.getElementById(cardId);
             const t = translations[currentLang];
 
             // Store data for persistence
             cardDiv.dataset.hasResult = "true";
-            cardDiv.dataset.steamId = steamId;
+            cardDiv.dataset.playerId = playerId;
+            cardDiv.dataset.playerName = document.getElementById('input-' + cardId).value;
             cardDiv.dataset.playerLevel = level || "";
             cardDiv.dataset.stats = JSON.stringify(stats);
 
             let scoreClass = "score-mid";
             const score = stats.maggotIndex;
-            if (score <= 3.0) scoreClass = "score-god";
-            else if (score >= 7.0) scoreClass = "score-maggot";
+            if (score != null && score <= 3.5) scoreClass = "score-god";
+            else if (score > 7) scoreClass = "score-maggot";
             
             // Match exactly with index.html logic
             let labelIndex = 0; 
@@ -667,17 +583,18 @@
             else if (score <= 8) labelIndex = 3; 
             else labelIndex = 4;
             
-            const label = t.maggot_levels[labelIndex];
+            const label = score == null ? text().samples + " " + stats.validMatches + "/" + MATCH_GOAL : t.maggot_levels[labelIndex];
+            const rankText = rank => rank == null ? "—" : "#" + rank.toFixed(1);
 
             let historyHtml = '<div class="flex gap-0.5 mt-2">';
-            stats.history.reverse().forEach(rank => {
+            [...stats.history].reverse().forEach(rank => {
                 let color = "bg-slate-700";
                 if (rank === 1) color = "bg-green-500"; else if (rank === 5) color = "bg-red-500"; else if (rank === 2) color = "bg-blue-500";
                 historyHtml += `<div class="w-1.5 h-3 ${color} rounded-sm" title="Rank ${rank}"></div>`;
             });
             historyHtml += '</div>';
 
-            const levelHtml = level ? `<span class="text-xs text-yellow-500 font-mono border border-yellow-800 px-1 rounded ml-2">Lv.${level}</span>` : '';
+            const levelHtml = level ? `<span class="text-xs text-yellow-500 font-mono border border-yellow-800 px-1 rounded ml-2">Lv.${escapeHtml(level)}</span>` : '';
 
             // Add Refresh Button (absolute positioned next to close button)
             const refreshBtnHtml = `
@@ -690,27 +607,28 @@
                 ${refreshBtnHtml}
                 <div class="flex flex-col items-center w-full">
                     <div class="flex items-center justify-center w-full mb-1">
-                        <div class="text-5xl font-black ${scoreClass}">${score.toFixed(1)}</div>
+                        <div class="text-5xl font-black ${scoreClass}">${score?.toFixed(1) ?? "—"}</div>
                         ${levelHtml}
                     </div>
                     <div class="text-xs font-bold uppercase tracking-wider mb-3 text-slate-400 border border-slate-700 px-2 rounded text-center truncate w-full">${label}</div>
                     
                     <div class="grid grid-cols-3 gap-2 w-full text-center text-xs mb-2">
-                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_total}</div><div class="font-bold text-white">#${stats.avgRank.toFixed(1)}</div></div>
-                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_kill}</div><div class="font-bold text-red-300">#${stats.avgKillRank.toFixed(1)}</div></div>
-                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_cap}</div><div class="font-bold text-blue-300">#${stats.avgCapRank.toFixed(1)}</div></div>
+                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_total}</div><div class="font-bold text-white">${rankText(stats.avgRank)}</div></div>
+                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_kill}</div><div class="font-bold text-red-300">${rankText(stats.avgKillRank)}</div></div>
+                        <div class="bg-slate-800/50 p-1 rounded"><div class="text-slate-500 scale-75">${t.lbl_cap}</div><div class="font-bold text-blue-300">${rankText(stats.avgCapRank)}</div></div>
                     </div>
                     
                     <div class="text-[10px] text-slate-600">${t.lbl_trend.replace('X', stats.validMatches)}</div>
                     ${historyHtml}
-                    <a href="index.html?steamId=${steamId}" target="_blank" class="mt-4 text-[10px] text-cyan-600 hover:text-cyan-400 underline">${t.link_detail}</a>
+                    <a href="index.html?playerId=${playerId}" target="_blank" class="mt-4 text-[10px] text-cyan-600 hover:text-cyan-400 underline">${t.link_detail}</a>
                 </div>
             `;
 
             if (shouldSave) saveState();
         }
 
-        function escapeHtml(text) { if (!text) return ""; return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+        Object.assign(window, { setLanguage, toggleSettings, refreshAllCards, clearAllData, saveSettings,
+            handleFileSelect, addManualCard, removeCard, searchPlayer, saveState, refreshCard });
     </script>
 </body>
 </html>

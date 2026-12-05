@@ -1,0 +1,245 @@
+export const MATCH_GOAL = 12;
+const REPORT_CONCURRENCY = 4;
+const playerIdPattern = /^[1-9][0-9]{0,9}$/;
+const matchIdPattern = /^[1-9][0-9]{0,19}$/;
+const steamIdPattern = /^[0-9]{17}$/;
+const numeric = value => Number.isFinite(value) ? value : null;
+const count = value => Math.max(numeric(value) ?? 0, 0);
+const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
+const isPlayerId = value => playerIdPattern.test(value) && Number(value) <= 2147483647;
+const economy = (score, total) => Number.isSafeInteger(score) ? score :
+    (score == null && (total == null || total === 0) ? 0 : null);
+
+export function averageRank(values, value) {
+    if (value == null) return null;
+    const above = values.filter(other => other != null && other > value).length;
+    const tied = values.filter(other => other === value).length;
+    return 1 + above + (tied - 1) / 2;
+}
+
+export function scoreFromRanks(ranks) {
+    if (ranks.length !== MATCH_GOAL) return null;
+    const average = ranks.reduce((a, b) => a + b, 0) / MATCH_GOAL;
+    return 1 + 4.5 * (1 - Math.cos(Math.PI * (average - 1) / 4));
+}
+
+const categories = ['recon', 'infantry', 'vehicles', 'support', 'other', 'helicopters', 'aircrafts'];
+
+function summarizeUnits(units, catalog) {
+    const composition = new Map();
+    const highlights = new Map();
+    for (const unit of units) {
+        if (!isObject(unit) || unit.Id == null) continue;
+        const unitId = String(unit.Id);
+        const entry = catalog.get(unitId);
+        const categoryKey = categories[entry?.CategoryType] ?? 'other';
+        const group = composition.get(categoryKey) ?? { categoryKey, count: 0, totalDamage: 0 };
+        const highlight = highlights.get(unitId) ?? { unitId, unitName: entry?.HUDName || entry?.Name || `#${unitId}`,
+            spawnCount: 0, totalDamage: 0 };
+        const damage = count(unit.TotalDamageDealt);
+        group.count++;
+        group.totalDamage += damage;
+        highlight.spawnCount++;
+        highlight.totalDamage += damage;
+        composition.set(categoryKey, group);
+        highlights.set(unitId, highlight);
+    }
+    return { unitCategories: [...composition.values()], highlights: [...highlights.values()] };
+}
+
+function indexUnits(entries) {
+    const instances = new Map();
+    const senders = new Map();
+    for (const [key, raw] of entries) {
+        if (!isObject(raw)) continue;
+        const owner = String(raw.Id ?? key);
+        for (const [unitId, unit] of Object.entries(raw.UnitData ?? {})) instances.set(unitId, { owner, unit });
+        for (const unitId of Object.keys(raw.TransferredUnits ?? {})) senders.set(unitId, owner);
+    }
+    const unitsByOwner = new Map();
+    for (const [unitId, { owner, unit }] of instances) {
+        const sender = senders.get(unitId) ?? owner;
+        if (!unitsByOwner.has(sender)) unitsByOwner.set(sender, []);
+        unitsByOwner.get(sender).push(unit);
+    }
+    return unitsByOwner;
+}
+
+export function normalizeReport(id, report, catalog) {
+    const entries = Object.entries(report.Data ?? {});
+    const unitsByOwner = catalog ? indexUnits(entries) : new Map();
+    const players = [];
+    for (const [key, raw] of entries) {
+        if (!isObject(raw)) continue;
+        const id = String(raw.Id ?? key);
+        const teamId = Object.hasOwn(raw, 'TeamId') ? raw.TeamId : 0;
+        if (!isPlayerId(id) || (teamId !== 0 && teamId !== 1)) continue;
+        const kScore = economy(raw.DestructionScore, raw.Destruction);
+        const lScore = economy(raw.LossesScore, raw.Losses);
+        const objectives = raw.ObjectivesCaptured == null ? 0 :
+            (Number.isSafeInteger(raw.ObjectivesCaptured) ? raw.ObjectivesCaptured : null);
+        const contribution = kScore == null || lScore == null || objectives == null
+            ? null : kScore - lScore + objectives * 1000;
+        const oldRating = numeric(raw.OldRating);
+        const newRating = numeric(raw.NewRating);
+        const investment = count(raw.TotalSpawnedUnitScore);
+        const refunded = count(raw.TotalRefundedUnitScore);
+        const spent = investment - refunded;
+        const damage = count(raw.DamageDealt);
+        const kd = kScore == null || lScore == null ? null : kScore / (lScore || 1);
+        const roi = kScore != null && spent > 0 ? kScore / spent : null;
+        const supply = count(raw.SupplyPointsConsumedByAllies);
+        players.push({ id, name: typeof raw.Name === 'string' ? raw.Name : `#${id}`, teamId, kScore, lScore,
+            objectives, contribution: Number.isSafeInteger(contribution) ? contribution : null, oldRating, newRating,
+            kd, roi, investment, refunded, damage, supply,
+            breakdown: { destruction: kScore, damage, dlRatio: kd, efficiency: roi, objectives, supply },
+            ...summarizeUnits(unitsByOwner.get(id) ?? [], catalog) });
+    }
+    const team0 = players.filter(player => player.teamId === 0);
+    const team1 = players.filter(player => player.teamId === 1);
+    const ranked = (Object.hasOwn(report, 'Type') ? report.Type === 0 : true) && entries.length === 10 &&
+        team0.length === 5 && team1.length === 5 && new Set(players.map(player => player.id)).size === 10;
+    const winner = Object.hasOwn(report, 'WinnerTeam') ? report.WinnerTeam : 0;
+    return { id, team0, team1, ranked, winner, draw: winner === 101 && report.VictoryLevel === 40,
+        startTime: numeric(report.StartTime) };
+}
+
+export function rankMatch(report, playerId) {
+    if (!report.ranked) return null;
+    const me = [...report.team0, ...report.team1].find(player => player.id === playerId);
+    if (!me || me.oldRating == null || me.newRating == null || Math.abs(me.newRating - me.oldRating) < 0.01) return null;
+    const ally = me.teamId === 0 ? report.team0 : report.team1;
+    if (ally.some(player => player.contribution == null)) return null;
+    const enemy = me.teamId === 0 ? report.team1 : report.team0;
+    const result = report.draw ? 'draw' : report.winner === me.teamId ? 'win' :
+        (report.winner === 0 || report.winner === 1 ? 'loss' : 'unknown');
+    return { id: report.id, startTime: report.startTime, ally, enemy, me, result,
+        rank: averageRank(ally.map(player => player.contribution), me.contribution) };
+}
+
+export function summarize(matches) {
+    const history = matches.map(match => match.rank);
+    const avg = ranks => {
+        const known = ranks.filter(rank => rank != null);
+        return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+    };
+    const metric = key => avg(matches.map(({ ally, me }) => averageRank(ally.map(p => p[key]), me[key])));
+    return { maggotIndex: scoreFromRanks(history), avgRank: avg(history), avgKillRank: metric('kScore'),
+        avgCapRank: metric('objectives'), avgKDRank: metric('kd'),
+        avgLossRank: avg(matches.map(({ ally, me }) => averageRank(ally.map(p => p.lScore == null ? null : -p.lScore),
+            me.lScore == null ? null : -me.lScore))), validMatches: matches.length, history };
+}
+
+export class ApiError extends Error {
+    constructor(code, retryAfter = 0) {
+        super(code);
+        this.code = code;
+        this.retryAfter = retryAfter;
+    }
+}
+
+// The singleton on each page shares its queue, cache and in-flight requests across all cards.
+export function createClient({ base = '', fetcher = fetch } = {}) {
+    const cached = new Map();
+    const inFlight = new Map();
+    const cooldowns = new Map();
+    const queue = [];
+    let active = 0;
+
+    function drain() {
+        while (active < REPORT_CONCURRENCY && queue.length) {
+            const { job, resolve, reject } = queue.shift();
+            active++;
+            job().then(resolve, reject).finally(() => { active--; drain(); });
+        }
+    }
+
+    function get(path, source, ttl) {
+        const entry = cached.get(path);
+        if (entry && entry.expires > Date.now()) {
+            cached.delete(path);
+            cached.set(path, entry);
+            return Promise.resolve(entry.data);
+        }
+        if (inFlight.has(path)) return inFlight.get(path);
+        const job = async () => {
+            const remaining = Math.ceil(((cooldowns.get(source) ?? 0) - Date.now()) / 1000);
+            if (remaining > 0) throw new ApiError('rate_limited', remaining);
+            const signal = AbortSignal.timeout(20000);
+            let response;
+            let data;
+            try {
+                response = await fetcher(`${base}${path}`, { signal });
+                data = await response.json();
+            } catch {
+                throw new ApiError(signal.aborted ? 'timeout' : response ? 'upstream' : 'network');
+            }
+            if (!response.ok) {
+                const wait = response.status === 429 ? Math.max(30, Number(response.headers.get('Retry-After')) || 0) : 0;
+                if (wait) cooldowns.set(source, Date.now() + wait * 1000);
+                throw new ApiError(data?.error || 'upstream', wait);
+            }
+            cached.set(path, { data, expires: Date.now() + ttl });
+            if (cached.size > 128) cached.delete(cached.keys().next().value);
+            return data;
+        };
+        const request = (source === 'report' ? new Promise((resolve, reject) => {
+            queue.push({ job, resolve, reject });
+            drain();
+        }) : job()).finally(() => inFlight.delete(path));
+        inFlight.set(path, request);
+        return request;
+    }
+
+    const search = async query => {
+        query = query.trim();
+        if (!query || query.length > 100) throw new ApiError('invalid');
+        const { players } = await get(`/api/search?${new URLSearchParams({ q: query })}`, 'search', 60000);
+        const results = players.filter(player => player && isPlayerId(String(player.id)) && typeof player.name === 'string');
+        return steamIdPattern.test(query) ? results.filter(player => player.steam_id === query) : results;
+    };
+    const resolve = query => isPlayerId(query) ? Promise.resolve([{ id: query }]) : search(query);
+    const report = (id, catalog) => {
+        if (!matchIdPattern.test(id)) throw new ApiError('invalid');
+        return get(`/api/matches/${id}`, 'report', 86400000).then(data => normalizeReport(id, data, catalog));
+    };
+
+    async function analyze(id, { catalog, onProgress = () => {}, isCurrent = () => true } = {}) {
+        if (!isPlayerId(id)) throw new ApiError('invalid');
+        const [raw, recent] = await Promise.all([get(`/api/players/${id}`, 'game', 60000),
+            get(`/api/players/${id}/recent`, 'game', 60000)]);
+        const profile = { id, name: raw.name, level: numeric(raw.lvl), rating: numeric(raw.rt) };
+        const ids = [...new Set(recent.map(value => value.trim()).filter(value => matchIdPattern.test(value)))];
+        const matches = [];
+        let issue = null;
+        let checked = 0;
+        for (let offset = 0; offset < ids.length && matches.length < MATCH_GOAL && isCurrent(); offset += REPORT_CONCURRENCY) {
+            const group = await Promise.allSettled(ids.slice(offset, offset + REPORT_CONCURRENCY).map(id => report(id, catalog)));
+            for (const result of group) {
+                checked++;
+                if (result.status === 'rejected') {
+                    if (result.reason.code !== 'not_found') {
+                        if (!issue || result.reason.code === 'rate_limited') issue = result.reason;
+                    }
+                } else {
+                    const match = rankMatch(result.value, id);
+                    if (match) matches.push(match);
+                }
+                if (matches.length === MATCH_GOAL) break;
+            }
+            onProgress({ checked, total: ids.length, valid: matches.length });
+            if (issue?.code === 'rate_limited') break;
+        }
+        matches.sort((a, b) => (b.startTime ?? 0) - (a.startTime ?? 0));
+        const stats = summarize(matches);
+        if (issue) stats.maggotIndex = null;
+        return { profile, matches, stats, issue };
+    }
+
+    return { analyze, report, resolve, search };
+}
+
+const configuredBase = globalThis.MAGGOT_API_BASE?.replace(/\/+$/, '') ?? '';
+const needsWorker = typeof location !== 'undefined' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+export const client = createClient({ base: configuredBase, fetcher: !configuredBase && needsWorker ?
+    () => Promise.resolve(Response.json({ error: 'unconfigured' }, { status: 503 })) : fetch });
