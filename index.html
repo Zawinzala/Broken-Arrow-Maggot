@@ -295,7 +295,7 @@
         let catalogRequest;
 
         function loadCatalog() {
-            catalogRequest ??= fetch('./units.json').then(r => {
+            catalogRequest ??= fetch('./units.json?v=2').then(r => {
                 if (!r.ok) throw new Error('Unit catalog unavailable');
                 return r.json();
             }).then(units => new Map(units.map(unit => [String(unit.Id), unit]))).catch(() => {
