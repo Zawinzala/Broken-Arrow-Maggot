@@ -1,6 +1,6 @@
 # Broken Arrow Maggot Index · 断箭蛆指数
 
-[单人分析](https://zawinzala.github.io/Broken-Arrow-Maggot/) · [批量查询](https://zawinzala.github.io/Broken-Arrow-Maggot/batch.html) · [桌面日志工具](https://github.com/Zawinzala/brokenarrow-log-maggot)
+[单人分析](https://zawinzala.github.io/Broken-Arrow-Maggot/) 
 
 输入游戏内数字 ID、Steam64 或昵称查询玩家。同名时可以从搜索结果中选择。只有比赛 ID 时，可从该战报的双方阵容打开玩家分析。批量页支持手动添加卡片和原有的截图识别，刷新时使用相同的评分口径。浏览器会保存查询历史和批量卡片。
 
