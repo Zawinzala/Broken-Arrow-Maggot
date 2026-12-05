@@ -17,6 +17,19 @@ export function averageRank(values, value) {
     return 1 + above + (tied - 1) / 2;
 }
 
+export function teamAwards(players, metrics) {
+    const awards = new Map(players.map(player => [player.id, []]));
+    for (const key of metrics) {
+        const value = player => player.breakdown[key];
+        const best = Math.max(0, ...players.map(player => Number.isFinite(value(player)) ? value(player) : 0));
+        if (best <= 0) continue;
+        for (const player of players) {
+            if (value(player) === best) awards.get(player.id).push({ key, val: best });
+        }
+    }
+    return awards;
+}
+
 export function scoreFromRanks(ranks) {
     if (ranks.length !== MATCH_GOAL) return null;
     const average = ranks.reduce((a, b) => a + b, 0) / MATCH_GOAL;

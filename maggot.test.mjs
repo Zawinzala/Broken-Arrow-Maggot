@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createClient, estimateUnitValues, normalizeReport, rankMatch, replayUnitValues, scoreFromRanks, unitLeaders } from './maggot.mjs';
+import { createClient, estimateUnitValues, normalizeReport, rankMatch, replayUnitValues, scoreFromRanks, teamAwards, unitLeaders } from './maggot.mjs';
 import { handleRequest } from './worker.mjs';
 
 const playerId = '1';
+
+test('awards each metric to the exact positive leaders separately for each team', () => {
+    const metrics = ['destruction', 'damage', 'dlRatio', 'efficiency', 'objectives', 'supply'];
+    const player = (id, breakdown) => ({ id, breakdown });
+    const teamA = [player('1', { damage: 1000, dlRatio: 2, objectives: 0 }),
+        player('2', { damage: 960, dlRatio: 2, objectives: -1 }),
+        player('3', { damage: 920, dlRatio: 1.9999, destruction: 100, supply: 25 })];
+    const teamB = [player('4', { damage: 50, efficiency: 2 }), player('5', { damage: 50, efficiency: 1.5 })];
+    const a = teamAwards(teamA, metrics);
+    const b = teamAwards(teamB, metrics);
+    assert.deepEqual(a.get('1'), [{ key: 'damage', val: 1000 }, { key: 'dlRatio', val: 2 }]);
+    assert.deepEqual(a.get('2'), [{ key: 'dlRatio', val: 2 }]);
+    assert.deepEqual(a.get('3'), [{ key: 'destruction', val: 100 }, { key: 'supply', val: 25 }]);
+    assert.deepEqual(b.get('4'), [{ key: 'damage', val: 50 }, { key: 'efficiency', val: 2 }]);
+    assert.deepEqual(b.get('5'), [{ key: 'damage', val: 50 }]);
+    assert.deepEqual(teamAwards([player('6', { damage: 0, supply: 0 })], metrics).get('6'), []);
+});
 
 function fixture() {
     const Data = {};

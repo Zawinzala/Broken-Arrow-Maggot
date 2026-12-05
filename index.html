@@ -39,10 +39,12 @@
         }
         .tag-sticker.unit-sticker {
             max-width: 100%; min-width: 0; padding: .45rem .8rem; border: 2px solid #e2e8f0; background: #1e293b;
-            font-size: .8rem; white-space: normal; overflow-wrap: anywhere; transform: rotate(-5deg);
+            font-size: .8rem; text-transform: none; white-space: normal; overflow-wrap: anywhere; transform: rotate(-5deg);
             animation: unitStickerPop .45s ease-out forwards;
         }
-        .unit-sticker-coverage { padding-left: .35rem; font-size: .65rem; color: #cbd5e1; white-space: nowrap; }
+        .unit-sticker summary { cursor: pointer; list-style: none; }
+        .unit-sticker summary::-webkit-details-marker { display: none; }
+        .unit-sticker-detail { display: block; margin-top: .35rem; color: #cbd5e1; font-size: .7rem; font-style: normal; }
         @keyframes unitStickerPop {
             from { opacity: 0; transform: scale(.75) rotate(-12deg); }
             to { opacity: 1; transform: scale(1) rotate(-5deg); }
@@ -270,7 +272,7 @@
 
     <script src="api-config.js"></script>
     <script type="module">
-        import { client, MATCH_GOAL, estimateUnitValues, replayUnitValues, unitLeaders } from './maggot.mjs?v=2';
+        import { client, MATCH_GOAL, estimateUnitValues, replayUnitValues, teamAwards, unitLeaders } from './maggot.mjs?v=3';
         import { escapeHtml, errorMessage, messages, unitMessages } from './messages.mjs?v=3';
 
         let CURRENT_MATCH_STATS = [];
@@ -519,20 +521,18 @@
             const maxK = max('kScore');
             const maxL = max('lScore');
             const maxO = max('objectives');
-            const formatTeam = team => team.map(player => {
-                const tags = [];
-                for (const key of Object.keys(BREAKDOWN_DEFS)) {
-                    const best = Math.max(...team.map(member => member.breakdown[key] ?? 0));
-                    if (best > 0 && player.breakdown[key] >= best * 0.9) tags.push({ key, val: player.breakdown[key] });
-                }
-                return { ...player, earnedTags: tags, isMe: player.id === match.me.id,
+            const formatTeam = team => {
+                const awards = teamAwards(team, Object.keys(BREAKDOWN_DEFS));
+                return team.map(player => ({
+                    ...player, earnedTags: awards.get(player.id), isMe: player.id === match.me.id,
                     kPct: Math.max(0, (player.kScore ?? 0) / maxK * 100),
                     lPct: Math.max(0, (player.lScore ?? 0) / maxL * 100),
                     oPct: Math.max(0, (player.objectives ?? 0) / maxO * 100),
                     elo: player.newRating == null ? '—' : Math.round(player.newRating),
                     gain: player.oldRating == null || player.newRating == null ? null :
-                        (player.newRating - player.oldRating).toFixed(1) };
-            }).sort((a, b) => (b.contribution ?? -Infinity) - (a.contribution ?? -Infinity));
+                        (player.newRating - player.oldRating).toFixed(1)
+                })).sort((a, b) => (b.contribution ?? -Infinity) - (a.contribution ?? -Infinity));
+            };
             return { ...match, ally: formatTeam(match.ally), enemy: formatTeam(match.enemy) };
         }
 
@@ -573,18 +573,19 @@
             }
             const colors = { kills: 'text-orange-300', losses: 'text-red-300', spent: 'text-blue-300' };
             for (const { metric, covered, estimated, score, name } of leaders) {
-                const card = document.createElement('div');
+                const card = document.createElement('details');
                 card.className = 'tag-sticker unit-sticker ' + colors[metric];
-                card.title = [language[metric + 'Help'], estimated ? language.estimate : ''].filter(Boolean).join(' · ');
-                const value = score == null ? language.missing : score === 0 ? language.zero :
-                    name + ' · ' + (estimated ? '≈' : '') + score.toLocaleString() + ' ' + language.points;
-                card.textContent = language[metric] + ' · ' + value;
-                if (covered > 0 && covered < matches.length) {
-                    const coverage = document.createElement('small');
-                    coverage.className = 'unit-sticker-coverage';
-                    coverage.textContent = covered + '/' + matches.length + ' ' + language.coverage;
-                    card.append(' ', coverage);
-                }
+                const summary = document.createElement('summary');
+                summary.textContent = language[metric] + ' · ' + (name ?? (score == null ? language.missing : language.zero));
+                const detail = document.createElement('span');
+                detail.className = 'unit-sticker-detail';
+                detail.textContent = [
+                    language[metric + 'Help'],
+                    score == null ? language.missing : (estimated ? '≈' : '') + score.toLocaleString() + ' ' + language.points,
+                    covered + '/' + matches.length + ' ' + language.coverage,
+                    estimated ? language.estimate : ''
+                ].filter(Boolean).join(' · ');
+                card.append(summary, detail);
                 panel.append(card);
             }
         }
@@ -656,7 +657,7 @@
                 let tagsHtml = '';
                 if (p.earnedTags.length > 0) {
                     tagsHtml = `<div class="flex flex-wrap gap-1 mt-1.5">` + 
-                        p.earnedTags.slice(0, 3).map(tag => {
+                        p.earnedTags.map(tag => {
                             const def = BREAKDOWN_DEFS[tag.key];
                             const label = t.tags[tag.key] || tag.key;
                             return `<div class="medal-badge group border-dashed border-white/20 bg-black/30" title="${label} · ${tag.val.toLocaleString()}">
